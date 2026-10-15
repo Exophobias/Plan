@@ -120,7 +120,9 @@ public class DatabaseCopyProcessor implements CriticalRunnable {
 
         tableCounts = fromDB.query(LookupTableQueries.tableCounts());
         feedback.accept(locale.getString(CommandLang.DB_COPY_LIST_TITLE_SOURCE));
-        tableCounts.forEach((key, value) -> feedback.accept(locale.getString(CommandLang.DB_COPY_LIST_ROW, key, value)));
+        tableCounts.entrySet().stream()
+                .filter(e -> !e.getKey().contains("extension"))
+                .forEach(e -> feedback.accept(locale.getString(CommandLang.DB_COPY_LIST_ROW, e.getKey(), e.getValue())));
 
         final com.djrapitops.plan.store.StoreTransfer.Snapshot store;
         final ReferralTransfer.Snapshot referrals;
@@ -427,8 +429,8 @@ public class DatabaseCopyProcessor implements CriticalRunnable {
         batching(currentId -> {
             List<WorldTable.Row> rows = fromDB.query(WorldTimesQueries.fetchWorldRows(currentId, ROW_LIMIT))
                     .stream().filter(row -> !worldLookupTable.contains(world ->
-                            world.getWorldName().equals(row.getName())
-                                    && world.getServerUUID().equals(row.getServerUUID())))
+                            world.worldName().equals(row.getName())
+                                    && world.serverUUID().equals(row.getServerUUID())))
                     .collect(Collectors.toList());
             mapServerUUIDs(rows);
             toDB.executeInTransaction(LargeStoreQueries.insertWorlds(rows)).join();

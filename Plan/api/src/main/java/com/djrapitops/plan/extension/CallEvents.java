@@ -66,6 +66,19 @@ public enum CallEvents {
      * Periodic task with a runs user configured period (Plan config).
      * Method calls are asynchronous.
      */
-    SERVER_PERIODICAL
+    SERVER_PERIODICAL;
+
+    /**
+     * Utility function for checking if CallEvents array contains the item.
+     *
+     * @param events Array/varargs of CallEvents.
+     * @return true if this item is in the given events.
+     */
+    public boolean isIn(CallEvents... events) {
+        for (CallEvents event : events) {
+            if (event == this) return true;
+        }
+        return false;
+    }
 
 }

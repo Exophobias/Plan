@@ -37,6 +37,7 @@ import com.djrapitops.plan.storage.database.transactions.StoreServerInformationT
 import com.djrapitops.plan.storage.database.transactions.commands.RemoveEverythingTransaction;
 import com.djrapitops.plan.storage.database.transactions.commands.StoreWebUserTransaction;
 import com.djrapitops.plan.storage.database.transactions.events.*;
+import com.djrapitops.plan.storage.database.transactions.init.CreateTablesTransaction;
 import com.djrapitops.plan.storage.database.transactions.patches.WebGroupDefaultGroupsPatch;
 import com.djrapitops.plan.storage.database.transactions.webuser.StoreWebGroupTransaction;
 import com.djrapitops.plan.storage.database.transactions.webuser.StoreWebUserPreferencesTransaction;
@@ -106,7 +107,7 @@ public interface DatabaseBackupTest extends DatabaseTestPreparer {
         db.executeTransaction(new StorePluginVersionsTransaction(System.currentTimeMillis(), serverUUID, changeSet));
 
         AllowlistBounce bounce = new AllowlistBounce(TestConstants.PLAYER_ONE_UUID, TestConstants.PLAYER_ONE_NAME, 1, System.currentTimeMillis());
-        db.executeTransaction(new StoreAllowlistBounceTransaction(bounce.getPlayerUUID(), bounce.getPlayerName(), serverUUID, bounce.getLastTime())).join();
+        db.executeTransaction(new StoreAllowlistBounceTransaction(bounce.playerUUID(), bounce.playerName(), serverUUID, bounce.lastTime())).join();
 
         db.executeTransaction(new WebGroupDefaultGroupsPatch());
         db.executeTransaction(new StoreWebGroupTransaction("admin", List.of("page", "access", "manage.groups", "manage.users")));
@@ -273,6 +274,9 @@ public interface DatabaseBackupTest extends DatabaseTestPreparer {
             com.djrapitops.plan.referrals.ReferralTables.NAMES.forEach(table -> expected.put(table, 0));
             com.djrapitops.plan.store.StoreTables.NAMES.forEach(table -> expected.put(table, 0));
             com.djrapitops.plan.community.CommunityTables.NAMES.forEach(table -> expected.put(table, 0));
+            // Insert any missed tables as 0
+            Arrays.stream(CreateTablesTransaction.tableNames())
+                    .forEach(tableName -> expected.putIfAbsent(tableName, 0));
             Map<String, Integer> result = backup.query(LookupTableQueries.tableCounts());
             assertEquals(expected, result);
 

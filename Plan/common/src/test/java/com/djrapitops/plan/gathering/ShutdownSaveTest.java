@@ -82,7 +82,7 @@ class ShutdownSaveTest {
         when(dbSystemMock.getDatabase()).thenReturn(database);
 
         TestPluginLogger logger = new TestPluginLogger();
-        underTest = new ServerShutdownSave(new Locale(), dbSystemMock, logger, new TestErrorLogger()) {
+        underTest = new ServerShutdownSave(new Locale(), dbSystemMock, logger, new ShutdownSessionLock(), new TestErrorLogger()) {
             @Override
             protected boolean checkServerShuttingDownStatus() {
                 return shutdownStatus;
@@ -165,7 +165,7 @@ class ShutdownSaveTest {
         long endTime = System.currentTimeMillis();
         Collection<ActiveSession> activeSessions = SessionCache.getActiveSessions();
         for (FinishedSession session : underTest.finishSessions(activeSessions, endTime)) {
-            assertEquals(endTime, session.getEnd(), "One of the sessions had differing end time");
+            assertEquals(endTime, session.end(), "One of the sessions had differing end time");
         }
     }
 

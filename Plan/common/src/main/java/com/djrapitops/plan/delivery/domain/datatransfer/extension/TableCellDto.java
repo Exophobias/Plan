@@ -18,46 +18,15 @@ package com.djrapitops.plan.delivery.domain.datatransfer.extension;
 
 import com.djrapitops.plan.extension.table.TableColumnFormat;
 
-import java.util.Objects;
-
 /**
  * @author AuroraLS3
  */
-public class TableCellDto {
+public record TableCellDto(
+        Object value,
+        TableColumnFormat format
+) {
 
-    private final Object value;
-    private final TableColumnFormat format;
-
-    public TableCellDto(Object value, TableColumnFormat format) {
-        this.value = value;
-        this.format = format;
-    }
-
-    public Object getValue() {
-        return value;
-    }
-
-    public TableColumnFormat getFormat() {
-        return format;
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (o == null || getClass() != o.getClass()) return false;
-        TableCellDto that = (TableCellDto) o;
-        return Objects.equals(getValue(), that.getValue()) && getFormat() == that.getFormat();
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(getValue(), getFormat());
-    }
-
-    @Override
-    public String toString() {
-        return "TableCellDto{" +
-                "value=" + value +
-                ", format=" + format +
-                '}';
-    }
+    // Preserve accessors used by Patriam integrations while upstream adopts records.
+    public Object getValue() { return value; }
+    public TableColumnFormat getFormat() { return format; }
 }

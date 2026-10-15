@@ -16,9 +16,11 @@
  */
 package com.djrapitops.plan.utilities.java;
 
+import com.djrapitops.plan.exceptions.CallSource;
+import org.apache.commons.lang3.Strings;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Arrays;
+import java.util.*;
 import java.util.stream.Stream;
 
 /**
@@ -32,15 +34,29 @@ public class ThrowableUtils {
         /* Static method class */
     }
 
-    public static void appendEntryPointToCause(Throwable throwable, StackTraceElement[] originPoint) {
-        Throwable cause = throwable.getCause();
-        while (cause.getCause() != null) {
-            cause = cause.getCause();
-        }
+    public static void appendEntryPointAsSuppressed(Throwable throwable, StackTraceElement[] originPoint) {
+        CallSource source = new CallSource();
+        source.setStackTrace(originPoint);
+        throwable.addSuppressed(source);
+    }
 
-        cause.setStackTrace(
-                combineStackTrace(originPoint, cause.getStackTrace())
-        );
+    public static List<StackTraceElement> findCallSites(StackTraceElement[] origin, int howMany, String... calledMethods) {
+        int remainingToAdd = 0;
+        List<StackTraceElement> accessors = new ArrayList<>();
+        Set<String> lookup = new HashSet<>(Arrays.asList(calledMethods));
+        for (StackTraceElement e : origin) {
+            if (Strings.CI.startsWithAny(e.getModuleName(), "jdk.", "java.")) continue;
+
+            if (remainingToAdd > 0) {
+                accessors.add(e);
+                remainingToAdd--;
+            }
+            String call = e.getClassName() + "." + e.getMethodName();
+            if (lookup.contains(call)) {
+                remainingToAdd = howMany;
+            }
+        }
+        return List.copyOf(accessors);
     }
 
     @NotNull
@@ -68,4 +84,12 @@ public class ThrowableUtils {
         return "Unknown";
     }
 
+    public static Optional<StackTraceElement> findMethodCall(String methodName) {
+        for (StackTraceElement element : Thread.currentThread().getStackTrace()) {
+            if (methodName.equals(element.getMethodName())) {
+                return Optional.of(element);
+            }
+        }
+        return Optional.empty();
+    }
 }

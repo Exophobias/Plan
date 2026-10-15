@@ -35,6 +35,8 @@ public class CommandWithSubcommands extends Subcommand {
     private BiConsumer<CMDSender, Arguments> fallback;
     private TriConsumer<RuntimeException, CMDSender, Arguments> exceptionHandler;
     private ColorScheme colors;
+    private String commandPath;
+    private static final int HELP_PAGE_SIZE = 8;
 
     private final Locale locale;
 
@@ -66,28 +68,95 @@ public class CommandWithSubcommands extends Subcommand {
         });
     }
 
+    private record HelpEntry(String form, String description) {}
+
+    private String otherPermission(Subcommand command) {
+        return switch (command.getPrimaryAlias()) {
+            case "player" -> "plan.player.other";
+            case "ingame" -> "plan.ingame.other";
+            case "json" -> "plan.json.other";
+            case "unregister" -> "plan.unregister.other";
+            default -> null;
+        };
+    }
+
+    private List<List<HelpEntry>> helpSections(CMDSender sender) {
+        List<HelpEntry> ordinary = new ArrayList<>();
+        List<HelpEntry> staff = new ArrayList<>();
+        for (Subcommand command : getPermittedSubcommands(sender)) {
+            if (command.getDescription() == null) continue;
+            String alias = command.getPrimaryAlias();
+            String args = command.getArgumentsAsString();
+            String form = commandPath + " " + alias + (args.isBlank() ? "" : " " + args);
+            boolean playerCommand = !commandPath.contains(" ")
+                    && List.of("player", "ingame", "json", "register", "unregister").contains(alias);
+            String other = otherPermission(command);
+            if (playerCommand) {
+                ordinary.add(new HelpEntry(other == null ? form : commandPath + " " + alias, command.getDescription()));
+                if (other != null && sender.hasPermission(other)) staff.add(new HelpEntry(form, command.getDescription()));
+            } else {
+                staff.add(new HelpEntry(form, command.getDescription()));
+            }
+        }
+        return List.of(ordinary, staff);
+    }
+
+    private int helpPages(List<HelpEntry> entries) {
+        return (entries.size() + HELP_PAGE_SIZE - 1) / HELP_PAGE_SIZE;
+    }
+
+    private List<String> helpOptions(CMDSender sender) {
+        List<List<HelpEntry>> sections = helpSections(sender);
+        int total = helpPages(sections.get(0)) + helpPages(sections.get(1));
+        List<String> options = new ArrayList<>();
+        for (int page = 1; page <= Math.max(1, total); page++) options.add(Integer.toString(page));
+        if (!sections.get(1).isEmpty()) options.add("staff");
+        return options;
+    }
+
+    private void setCommandPath(String path) {
+        commandPath = path;
+        for (Subcommand command : subcommands) {
+            if (command instanceof CommandWithSubcommands nested) nested.setCommandPath(path + " " + nested.getPrimaryAlias());
+        }
+    }
+
     public void onHelp(CMDSender sender, @Untrusted Arguments arguments) {
-        List<Subcommand> hasPermissionFor = getPermittedSubcommands(sender);
-        sender.buildMessage()
-                .addPart(locale.getString(CommandLang.HEADER_HELP, getPrimaryAlias()))
-                .newLine().newLine()
-                .apply(new HelpFormatter(sender, colors, getPrimaryAlias(), hasPermissionFor)::addSubcommands)
-                .newLine().newLine()
-                .addPart(locale.getString(CommandLang.FOOTER_HELP, getPrimaryAlias()))
-                .hover("")
-                .send();
+        List<List<HelpEntry>> sections = helpSections(sender);
+        int ordinaryPages = helpPages(sections.get(0));
+        int total = Math.max(1, ordinaryPages + helpPages(sections.get(1)));
+        String requested = arguments.get(1).orElse("1");
+        int page = 1;
+        if ("staff".equalsIgnoreCase(requested)) {
+            if (sections.get(1).isEmpty()) {
+                sender.send(locale.getString(CommandLang.FAIL_NO_PERMISSION));
+                return;
+            }
+            page = ordinaryPages + 1;
+        } else {
+            try {
+                page = Integer.parseInt(requested);
+            } catch (NumberFormatException invalid) {
+                sender.send("§cInvalid help page.");
+            }
+        }
+        page = Math.max(1, Math.min(total, page));
+        boolean staffPage = page > ordinaryPages && !sections.get(1).isEmpty();
+        List<HelpEntry> entries = sections.get(staffPage ? 1 : 0);
+        int offset = ((staffPage ? page - ordinaryPages : page) - 1) * HELP_PAGE_SIZE;
+        MessageBuilder message = sender.buildMessage().addPart("§8---------- §aPlan" + (staffPage ? " Staff" : "")
+                + (total > 1 ? " §8(§f" + page + "§8/§f" + total + "§8)" : "") + " §8----------").newLine();
+        for (int index = offset; index < Math.min(offset + HELP_PAGE_SIZE, entries.size()); index++) {
+            HelpEntry entry = entries.get(index);
+            message.addPart("§a/" + entry.form() + " §8- §7" + entry.description()).newLine();
+        }
+        message.addPart(page < total
+                ? "§8---------- §a/" + commandPath + " help " + (page + 1) + " §7for more §8----------"
+                : "§8----------------------------------------").send();
     }
 
     public void onInDepthHelp(CMDSender sender) {
-        List<Subcommand> hasPermissionFor = getPermittedSubcommands(sender);
-        sender.buildMessage()
-                .addPart(locale.getString(CommandLang.HEADER_HELP, getPrimaryAlias()))
-                .newLine().newLine()
-                .apply(new HelpFormatter(sender, colors, getPrimaryAlias(), hasPermissionFor)::addInDepthSubcommands)
-                .newLine().newLine()
-                .addPart(locale.getString(CommandLang.FOOTER_HELP, getPrimaryAlias()))
-                .hover("")
-                .send();
+        onHelp(sender, new Arguments(new String[]{"help"}));
     }
 
     public void onCommand(CMDSender sender, @Untrusted Arguments arguments) {
@@ -117,7 +186,7 @@ public class CommandWithSubcommands extends Subcommand {
                     if (subcommand.getAliases().contains(alias)) {
                         if (sender.isMissingPermissionsFor(subcommand)) {
                             sender.send(locale.getString(CommandLang.FAIL_NO_PERMISSION) + " " + subcommand.getRequiredPermissions());
-                            continue;
+                            return;
                         }
                         subcommand.getExecutor().accept(sender, arguments.removeFirst());
                         return;
@@ -125,13 +194,19 @@ public class CommandWithSubcommands extends Subcommand {
                 }
             }
         }
-        // Use fallback if no command is found.
+        // A bad alias explains the error before showing only the viewer's permitted help.
+        if (gotAlias.isPresent() && !gotAlias.get().isBlank()) sender.send("§cUnknown command.");
         fallback.accept(sender, arguments);
     }
 
     public List<String> onTabComplete(CMDSender sender, @Untrusted Arguments arguments) {
+        if (sender.isMissingPermissionsFor(this)) return Collections.emptyList();
         @Untrusted Optional<String> gotAlias = arguments.get(0);
         List<String> options = new ArrayList<>();
+        if (gotAlias.filter("help"::equalsIgnoreCase).isPresent()) {
+            String prefix = arguments.get(1).orElse("");
+            return helpOptions(sender).stream().filter(option -> option.startsWith(prefix)).toList();
+        }
         if (gotAlias.isPresent()) {
             subcommandsLoop:
             for (Subcommand subcommand : subcommands) {
@@ -148,7 +223,7 @@ public class CommandWithSubcommands extends Subcommand {
                 }
             }
         } else {
-            for (Subcommand subcommand : subcommands) {
+            for (Subcommand subcommand : getPermittedSubcommands(sender)) {
                 options.add(subcommand.getPrimaryAlias());
             }
         }
@@ -216,6 +291,7 @@ public class CommandWithSubcommands extends Subcommand {
             if (command.fallback == null) fallback(command::onHelp);
             if (command.exceptionHandler == null) exceptionHandler((error, sender, arguments) -> {throw error;});
             if (command.colors == null) colorScheme(new ColorScheme("§2", "§7", "§f"));
+            command.setCommandPath(command.getPrimaryAlias());
             return command;
         }
     }

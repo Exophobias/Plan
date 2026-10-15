@@ -20,7 +20,6 @@ import com.djrapitops.plan.extension.implementation.TabInformation;
 import com.djrapitops.plan.utilities.java.Lists;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * Represents data on an extension tab.
@@ -40,6 +39,8 @@ public class ExtensionTabData implements Comparable<ExtensionTabData> {
 
     private final List<ExtensionTableData> tableData;
     private final List<ExtensionGraphData> graphData;
+    private final List<ExtensionStatisticsData> statisticsData;
+    private final List<String> graphNames;
     private final List<ExtensionDescription> descriptions;
 
     private List<String> order;
@@ -56,7 +57,9 @@ public class ExtensionTabData implements Comparable<ExtensionTabData> {
 
         tableData = new ArrayList<>();
         graphData = new ArrayList<>();
+        graphNames = new ArrayList<>();
         descriptions = new ArrayList<>();
+        statisticsData = new ArrayList<>();
     }
 
     public TabInformation getTabInformation() {
@@ -99,6 +102,14 @@ public class ExtensionTabData implements Comparable<ExtensionTabData> {
         return graphData;
     }
 
+    public List<String> getGraphNames() {
+        return graphNames;
+    }
+
+    public List<ExtensionStatisticsData> getStatisticsData() {
+        return statisticsData;
+    }
+
     /**
      * Get all descriptions for data in this tab.
      * <p>
@@ -118,8 +129,7 @@ public class ExtensionTabData implements Comparable<ExtensionTabData> {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof ExtensionTabData)) return false;
-        ExtensionTabData that = (ExtensionTabData) o;
+        if (!(o instanceof ExtensionTabData that)) return false;
         return tabInformation.equals(that.tabInformation) &&
                 order.equals(that.order);
     }
@@ -137,8 +147,10 @@ public class ExtensionTabData implements Comparable<ExtensionTabData> {
         this.stringData.putAll(other.stringData);
         this.componentData.putAll(other.componentData);
 
+        this.graphNames.addAll(other.graphNames);
         this.tableData.addAll(other.tableData);
         this.graphData.addAll(other.graphData);
+        this.statisticsData.addAll(other.statisticsData);
 
         createOrderingList();
     }
@@ -154,7 +166,7 @@ public class ExtensionTabData implements Comparable<ExtensionTabData> {
         order = descriptions.stream().sorted()
                 .map(ExtensionDescription::getName)
                 .distinct()// Method names are usually different, but in case someone had same method name with different parameters.
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
@@ -206,8 +218,7 @@ public class ExtensionTabData implements Comparable<ExtensionTabData> {
 
         public Builder putGroupData(ExtensionStringData extensionStringData) {
             String name = extensionStringData.getDescription().getName();
-            ExtensionStringData previous = data.stringData.get(name);
-            data.stringData.put(name, previous != null ? previous.concatenate(extensionStringData) : extensionStringData);
+            data.stringData.compute(name, (k, previous) -> previous != null ? previous.concatenate(extensionStringData) : extensionStringData);
             return this;
         }
 
@@ -218,6 +229,16 @@ public class ExtensionTabData implements Comparable<ExtensionTabData> {
 
         public Builder putGraphData(ExtensionGraphData extensionGraphData) {
             data.graphData.add(extensionGraphData);
+            return this;
+        }
+
+        public Builder putStatisticsData(ExtensionStatisticsData statisticsData) {
+            data.statisticsData.add(statisticsData);
+            return this;
+        }
+
+        public Builder putGraphName(String graphName) {
+            data.graphNames.add(graphName);
             return this;
         }
 

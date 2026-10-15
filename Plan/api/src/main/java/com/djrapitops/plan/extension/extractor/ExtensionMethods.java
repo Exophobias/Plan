@@ -32,8 +32,10 @@ public class ExtensionMethods {
     private final List<ExtensionMethod> stringProviders;
     private final List<ExtensionMethod> componentProviders;
     private final List<ExtensionMethod> tableProviders;
+    private final List<ExtensionMethod> statisticsProviders;
     private final List<ExtensionMethod> groupProviders;
     private final List<ExtensionMethod> dataBuilderProviders;
+    private final List<ExtensionMethod> graphPointProviders;
 
     public ExtensionMethods() {
         booleanProviders = new ArrayList<>();
@@ -43,8 +45,10 @@ public class ExtensionMethods {
         stringProviders = new ArrayList<>();
         componentProviders = new ArrayList<>();
         tableProviders = new ArrayList<>();
+        statisticsProviders = new ArrayList<>();
         groupProviders = new ArrayList<>();
         dataBuilderProviders = new ArrayList<>();
+        graphPointProviders = new ArrayList<>();
     }
 
     public List<ExtensionMethod> getBooleanProviders() {
@@ -75,12 +79,20 @@ public class ExtensionMethods {
         return tableProviders;
     }
 
+    public List<ExtensionMethod> getStatisticsProviders() {
+        return statisticsProviders;
+    }
+
     public List<ExtensionMethod> getGroupProviders() {
         return groupProviders;
     }
 
     public List<ExtensionMethod> getDataBuilderProviders() {
         return dataBuilderProviders;
+    }
+
+    public List<ExtensionMethod> getGraphPointProviders() {
+        return graphPointProviders;
     }
 
     public void addBooleanMethod(ExtensionMethod method) {
@@ -111,12 +123,20 @@ public class ExtensionMethods {
         tableProviders.add(method);
     }
 
+    public void addStatisticsMethod(ExtensionMethod method) {
+        statisticsProviders.add(method);
+    }
+
     public void addGroupMethod(ExtensionMethod method) {
         groupProviders.add(method);
     }
 
     public void addDataBuilderMethod(ExtensionMethod method) {
         dataBuilderProviders.add(method);
+    }
+
+    public void addGraphPointProviderMethod(ExtensionMethod method) {
+        graphPointProviders.add(method);
     }
 
     @Override
@@ -131,13 +151,15 @@ public class ExtensionMethods {
                 && Objects.equals(stringProviders, that.stringProviders)
                 && Objects.equals(componentProviders, that.componentProviders)
                 && Objects.equals(tableProviders, that.tableProviders)
+                && Objects.equals(statisticsProviders, that.statisticsProviders)
                 && Objects.equals(groupProviders, that.groupProviders)
-                && Objects.equals(dataBuilderProviders, that.dataBuilderProviders);
+                && Objects.equals(dataBuilderProviders, that.dataBuilderProviders)
+                && Objects.equals(graphPointProviders, that.graphPointProviders);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(booleanProviders, numberProviders, doubleProviders, percentageProviders, stringProviders, componentProviders, tableProviders, groupProviders, dataBuilderProviders);
+        return Objects.hash(booleanProviders, numberProviders, doubleProviders, percentageProviders, stringProviders, componentProviders, tableProviders, statisticsProviders, groupProviders, dataBuilderProviders, graphPointProviders);
     }
 
     @Override
@@ -150,8 +172,10 @@ public class ExtensionMethods {
                 ", stringProviders=" + stringProviders +
                 ", componentProviders=" + componentProviders +
                 ", tableProviders=" + tableProviders +
+                ", statisticsProviders=" + statisticsProviders +
                 ", groupProviders=" + groupProviders +
                 ", dataBuilderProviders=" + dataBuilderProviders +
+                ", graphPointProviders=" + graphPointProviders +
                 '}';
     }
 
@@ -163,7 +187,9 @@ public class ExtensionMethods {
                 && stringProviders.isEmpty()
                 && componentProviders.isEmpty()
                 && tableProviders.isEmpty()
+                && statisticsProviders.isEmpty()
                 && groupProviders.isEmpty()
-                && dataBuilderProviders.isEmpty();
+                && dataBuilderProviders.isEmpty()
+                && graphPointProviders.isEmpty();
     }
 }

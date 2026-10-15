@@ -19,25 +19,30 @@ package com.djrapitops.plan.delivery.domain.datatransfer.extension;
 import com.djrapitops.plan.delivery.formatting.Formatters;
 import com.djrapitops.plan.extension.FormatType;
 import com.djrapitops.plan.extension.implementation.results.ExtensionTabData;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
-public class ExtensionTabDataDto {
-
-    private final TabInformationDto tabInformation; // Can be null in case where no tab was defined for provider.
-    private final List<ExtensionValueDataDto> values;
-    private final List<ExtensionTableDataDto> tableData;
-    private final List<ExtensionGraphDataDto> graphs;
+public record ExtensionTabDataDto(
+        @Nullable(/* no tab was defined for provider */) TabInformationDto tabInformation,
+        List<ExtensionValueDataDto> values,
+        List<ExtensionTableDataDto> tableData,
+        List<ExtensionStatisticsDataDto> statisticsData,
+        List<String> graphNames,
+        List<ExtensionGraphDataDto> graphs
+) {
 
     public ExtensionTabDataDto(ExtensionTabData extensionTabData) {
-        this.tabInformation = new TabInformationDto(extensionTabData.getTabInformation());
-        values = constructValues(extensionTabData.getValueOrder(), extensionTabData);
-        tableData = extensionTabData.getTableData().stream().map(ExtensionTableDataDto::new).collect(Collectors.toList());
-        graphs = extensionTabData.getGraphData().stream().map(ExtensionGraphDataDto::new).collect(Collectors.toList());
+        this(
+                new TabInformationDto(extensionTabData.getTabInformation()),
+                constructValues(extensionTabData.getValueOrder(), extensionTabData),
+                extensionTabData.getTableData().stream().map(ExtensionTableDataDto::new).toList(),
+                extensionTabData.getStatisticsData().stream().map(ExtensionStatisticsDataDto::new).toList(),
+                extensionTabData.getGraphNames(),
+                extensionTabData.getGraphData().stream().map(ExtensionGraphDataDto::new).toList()
+        );
     }
 
     public static Optional<ExtensionValueDataDto> mapToValue(ExtensionTabData tabData, String key) {
@@ -58,8 +63,7 @@ public class ExtensionTabDataDto {
         return tabData.getComponent(key).map(data -> new ExtensionValueDataDto(data.getDescription(), "COMPONENT", data.getFormattedValue()));
     }
 
-    private List<ExtensionValueDataDto> constructValues(List<String> order, ExtensionTabData tabData) {
-
+    private static List<ExtensionValueDataDto> constructValues(List<String> order, ExtensionTabData tabData) {
         List<ExtensionValueDataDto> extensionValues = new ArrayList<>();
         for (String key : order) {
             mapToValue(tabData, key).ifPresent(extensionValues::add);
@@ -67,42 +71,7 @@ public class ExtensionTabDataDto {
         return extensionValues;
     }
 
-    public TabInformationDto getTabInformation() {
-        return tabInformation;
-    }
-
-    public List<ExtensionValueDataDto> getValues() {
-        return values;
-    }
-
-    public List<ExtensionTableDataDto> getTableData() {
-        return tableData;
-    }
-
-    public List<ExtensionGraphDataDto> getGraphs() {
-        return graphs;
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        ExtensionTabDataDto that = (ExtensionTabDataDto) o;
-        return Objects.equals(getTabInformation(), that.getTabInformation()) && Objects.equals(getValues(), that.getValues()) && Objects.equals(getTableData(), that.getTableData()) && Objects.equals(getGraphs(), that.getGraphs());
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(getTabInformation(), getValues(), getTableData(), getGraphs());
-    }
-
-    @Override
-    public String toString() {
-        return "ExtensionTabDataDto{" +
-                "tabInformation=" + tabInformation +
-                ", values=" + values +
-                ", tableData=" + tableData +
-                ", graphs=" + graphs +
-                '}';
-    }
+    // Preserve accessors used by Patriam integrations while upstream adopts records.
+    public List<ExtensionValueDataDto> getValues() { return values; }
+    public List<ExtensionGraphDataDto> getGraphs() { return graphs; }
 }

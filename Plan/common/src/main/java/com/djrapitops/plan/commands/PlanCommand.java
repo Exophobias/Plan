@@ -228,7 +228,8 @@ public class PlanCommand {
                 .description(locale.getString(HelpLang.INGAME))
                 .inDepthDescription(locale.getString(DeepHelpLang.INGAME))
                 .onCommand(dataUtilityCommands::onInGame)
-                .onTabComplete(this::playerNames)
+                .onTabComplete((sender, args) -> sender.hasPermission(Permissions.INGAME_OTHER)
+                        ? tabCompleteCache.getMatchingPlayerIdentifiers(args.concatenate(" ")) : Collections.emptyList())
                 .build();
     }
 
@@ -270,7 +271,8 @@ public class PlanCommand {
                 .description(locale.getString(HelpLang.LOGOUT))
                 .inDepthDescription(locale.getString(DeepHelpLang.LOGOUT))
                 .onArgsOnlyCommand(registrationCommands::onLogoutCommand)
-                .onTabComplete(this::webUserNames)
+                .onTabComplete((sender, args) -> sender.hasPermission(Permissions.LOGOUT_OTHER)
+                        ? tabCompleteCache.getMatchingUserIdentifiers(args.concatenate(" ")) : Collections.emptyList())
                 .build();
     }
 
@@ -538,7 +540,8 @@ public class PlanCommand {
                 .description(locale.getString(HelpLang.JSON))
                 .inDepthDescription(locale.getString(DeepHelpLang.JSON))
                 .onCommand(linkCommands::onJson)
-                .onTabComplete(this::playerNames)
+                .onTabComplete((sender, args) -> sender.hasPermission(Permissions.JSON_OTHER)
+                        ? tabCompleteCache.getMatchingPlayerIdentifiers(args.concatenate(" ")) : Collections.emptyList())
                 .build();
     }
 

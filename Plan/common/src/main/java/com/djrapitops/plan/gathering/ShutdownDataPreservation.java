@@ -41,7 +41,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Singleton
@@ -52,6 +51,7 @@ public class ShutdownDataPreservation extends TaskSystem.Task {
     private final PluginLogger logger;
     private final ErrorLogger errorLogger;
     private final ServerShutdownSave serverShutdownSave;
+    private final ShutdownSessionLock shutdownSessionLock;
 
     private final Path storeLocation;
 
@@ -62,7 +62,7 @@ public class ShutdownDataPreservation extends TaskSystem.Task {
             DBSystem dbSystem,
             PluginLogger logger,
             ErrorLogger errorLogger,
-            ServerShutdownSave serverShutdownSave
+            ServerShutdownSave serverShutdownSave, ShutdownSessionLock shutdownSessionLock
     ) {
         this.locale = locale;
         this.dbSystem = dbSystem;
@@ -71,6 +71,7 @@ public class ShutdownDataPreservation extends TaskSystem.Task {
         this.logger = logger;
         this.errorLogger = errorLogger;
         this.serverShutdownSave = serverShutdownSave;
+        this.shutdownSessionLock = shutdownSessionLock;
     }
 
     public void storePreviouslyPreservedSessions() {
@@ -126,7 +127,7 @@ public class ShutdownDataPreservation extends TaskSystem.Task {
             return lines.map(this::deserializeToSession)
                     .filter(Optional::isPresent)
                     .map(Optional::get)
-                    .collect(Collectors.toList());
+                    .toList();
         } catch (IOException e) {
             throw new IllegalStateException("Could not read " + storeLocation.toFile().getAbsolutePath() + ", " + e.getMessage(), e);
         }
@@ -143,13 +144,15 @@ public class ShutdownDataPreservation extends TaskSystem.Task {
 
     public void preserveSessionsInCache() {
         long now = System.currentTimeMillis();
-        List<FinishedSession> finishedSessions = SessionCache.getActiveSessions().stream()
-                .map(session -> {
-                    serverShutdownSave.getAfkTracker().ifPresent(afkTracker -> afkTracker.performedAction(session.getPlayerUUID(), now));
-                    return session.toFinishedSession(now);
-                })
-                .collect(Collectors.toList());
-        storeFinishedSessions(finishedSessions);
+        shutdownSessionLock.performLockedOperation(() -> {
+            List<FinishedSession> finishedSessions = SessionCache.getActiveSessions().stream()
+                    .map(session -> {
+                        serverShutdownSave.getAfkTracker().ifPresent(afkTracker -> afkTracker.performedAction(session.getPlayerUUID(), now));
+                        return session.toFinishedSession(now);
+                    })
+                    .toList();
+            storeFinishedSessions(finishedSessions);
+        });
     }
 
     void storeFinishedSessions(List<FinishedSession> sessions) {
@@ -158,7 +161,7 @@ public class ShutdownDataPreservation extends TaskSystem.Task {
             sessions.addAll(loadFinishedSessions());
         }
 
-        List<String> lines = sessions.stream().map(FinishedSession::serializeCSV).collect(Collectors.toList());
+        List<String> lines = sessions.stream().map(FinishedSession::serializeCSV).toList();
         try {
             Files.write(storeLocation, lines, StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE,

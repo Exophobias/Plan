@@ -21,13 +21,16 @@ import com.djrapitops.plan.extension.DataExtension;
 import com.djrapitops.plan.extension.FormatType;
 import com.djrapitops.plan.extension.annotation.BooleanProvider;
 import com.djrapitops.plan.extension.annotation.Conditional;
+import com.djrapitops.plan.extension.annotation.GraphProvider;
 import com.djrapitops.plan.extension.annotation.PluginInfo;
 import com.djrapitops.plan.extension.builder.DataValue;
 import com.djrapitops.plan.extension.builder.ValueBuilder;
 import com.djrapitops.plan.extension.extractor.ExtensionMethod;
+import com.djrapitops.plan.extension.graph.Aggregates;
 import com.djrapitops.plan.extension.icon.Color;
 import com.djrapitops.plan.extension.icon.Icon;
 import com.djrapitops.plan.extension.implementation.ProviderInformation;
+import com.djrapitops.plan.extension.statistic.Statistics;
 import com.djrapitops.plan.extension.table.Table;
 
 import java.util.function.Supplier;
@@ -48,6 +51,7 @@ public class ExtValueBuilder implements ValueBuilder {
     private FormatType formatType = FormatType.NONE;
     private Conditional conditional;
     private boolean graphed = false;
+    private Aggregates[] aggregates;
 
     public ExtValueBuilder(String text, DataExtension extension) {
         this.text = text;
@@ -124,6 +128,12 @@ public class ExtValueBuilder implements ValueBuilder {
         return this;
     }
 
+    @Override
+    public ValueBuilder aggregateTypes(Aggregates[] aggregates) {
+        this.aggregates = aggregates;
+        return this;
+    }
+
     private ProviderInformation getProviderInformation() {
         return getProviderInformation(false, false, null);
     }
@@ -138,6 +148,11 @@ public class ExtValueBuilder implements ValueBuilder {
 
     private ProviderInformation getPercentageProviderInformation() {
         return getProviderInformation(true, false, null);
+    }
+
+    public ProviderInformation buildProviderInfo(@SuppressWarnings("unused") GraphProvider annotation) {
+        aggregateTypes(annotation.supportedAggregateFunctions());
+        return getProviderInformation();
     }
 
     private ProviderInformation getProviderInformation(boolean percentage, boolean component, String providedCondition) {
@@ -178,6 +193,19 @@ public class ExtValueBuilder implements ValueBuilder {
                 .setPriority(0)
                 .setCondition(conditional)
                 .setTab(tabName)
+                .setTableColor(tableColor)
+                .build();
+    }
+
+    public ProviderInformation getStatisticsProviderInformation(Color tableColor) {
+        return ProviderInformation.builder(pluginName)
+                .setText(providerName)
+                .setName(providerName != null ? providerName
+                        : formatTextAsIdentifier(text))
+                .setPriority(0)
+                .setCondition(conditional)
+                .setTab(tabName)
+                .setIcon(icon.setColor(tableColor))
                 .setTableColor(tableColor)
                 .build();
     }
@@ -270,5 +298,15 @@ public class ExtValueBuilder implements ValueBuilder {
     @Override
     public DataValue<Table> buildTable(Supplier<Table> table, Color tableColor) {
         return new TableDataValue(table, getTableProviderInformation(tableColor));
+    }
+
+    @Override
+    public DataValue<Statistics> buildStatistics(Statistics statistics, Color tableColor) {
+        return new StatisticsDataValue(statistics, getStatisticsProviderInformation(tableColor));
+    }
+
+    @Override
+    public DataValue<Statistics> buildStatistics(Supplier<Statistics> statistics, Color tableColor) {
+        return new StatisticsDataValue(statistics, getStatisticsProviderInformation(tableColor));
     }
 }

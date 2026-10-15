@@ -28,6 +28,11 @@ public interface DateHolder {
      *
      * @return Epoch ms - milliseconds passed since January 1st 1970.
      */
-    long getDate();
+    long date();
+
+    /** Compatibility for Patriam integrations written before the upstream record accessor rename. */
+    default long getDate() {
+        return date();
+    }
 
 }

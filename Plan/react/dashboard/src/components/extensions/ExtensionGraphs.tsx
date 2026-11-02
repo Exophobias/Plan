@@ -12,21 +12,26 @@ type Props = {
     uuid: string;
     tab: ExtensionTab;
     width: number;
-}
+};
 
-export const ExtensionGraphs = ({uuid, tab, width}: Props) => {
+export const ExtensionGraphs = ({ uuid, tab, width }: Props) => {
     const metadata = useMetadata();
+    const { identifier, serverName } = useParams();
+    const playerPayload = usePlayer() as {
+        player?: { info: { uuid: string } };
+    };
+    const player = playerPayload?.player || undefined;
+
 
     if (!metadata?.loaded || !metadata.networkMetadata) return null;
 
-    const {servers} = metadata.networkMetadata;
-    const {serverUUID: networkUUID} = metadata;
-    const {identifier, serverName} = useParams();
-    const playerPayload = usePlayer() as { player?: { info: { uuid: string } } };
-    const player = playerPayload?.player || undefined;
+    const { servers } = metadata.networkMetadata;
+    const { serverUUID: networkUUID } = metadata;
 
-    const server = player ? serverName : (identifier || networkUUID);
-    const serverUUID = servers.find(s => s.serverName === server || s.serverUUID === server)?.serverUUID;
+    const server = player ? serverName : identifier || networkUUID;
+    const serverUUID = servers.find(
+        (s) => s.serverName === server || s.serverUUID === server,
+    )?.serverUUID;
 
     if (!server) return null;
 

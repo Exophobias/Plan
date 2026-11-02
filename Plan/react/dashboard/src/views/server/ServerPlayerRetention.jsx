@@ -5,8 +5,8 @@ import PlayerRetention from "../../components/cards/common/PlayerRetention.jsx";
 import ReferralSummary from "../../components/cards/server/ReferralSummary.jsx";
 
 const ServerPlayerRetention = () => {
-    const {hasPermission} = useAuth();
-    const {identifier} = useParams();
+    const { hasPermission } = useAuth();
+    const { identifier } = useParams();
 
     const seeRetention = hasPermission('page.server.retention');
     return (

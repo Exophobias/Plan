@@ -401,7 +401,7 @@ public class SessionQueries {
             String selectSessionsPerDay = SELECT +
                     sql.dateToEpochSecond(sql.dateToDayStamp(sql.epochSecondToDate('(' + SessionsTable.SESSION_START + "+?)/1000"))) +
                     "*1000 as date," +
-                    "COUNT(1) as session_count" +
+                    "COUNT(1) as sessionCount" +
                     FROM + SessionsTable.TABLE_NAME +
                     WHERE + SessionsTable.SESSION_START + "<?" +
                     AND + SessionsTable.SESSION_START + ">=?" +
@@ -421,7 +421,7 @@ public class SessionQueries {
                 public NavigableMap<Long, Integer> processResults(ResultSet set) throws SQLException {
                     NavigableMap<Long, Integer> uniquePerDay = new TreeMap<>();
                     while (set.next()) {
-                        uniquePerDay.put(set.getLong("date"), set.getInt("session_count"));
+                        uniquePerDay.put(set.getLong("date"), set.getInt("sessionCount"));
                     }
                     return uniquePerDay;
                 }
@@ -443,7 +443,7 @@ public class SessionQueries {
             String selectSessionsPerDay = SELECT +
                     sql.dateToEpochSecond(sql.dateToDayStamp(sql.epochSecondToDate('(' + SessionsTable.SESSION_START + "+?)/1000"))) +
                     "*1000 as date," +
-                    "COUNT(1) as session_count" +
+                    "COUNT(1) as sessionCount" +
                     FROM + SessionsTable.TABLE_NAME +
                     WHERE + SessionsTable.SESSION_START + "<?" +
                     AND + SessionsTable.SESSION_START + ">=?" +
@@ -461,7 +461,7 @@ public class SessionQueries {
                 public NavigableMap<Long, Integer> processResults(ResultSet set) throws SQLException {
                     NavigableMap<Long, Integer> uniquePerDay = new TreeMap<>();
                     while (set.next()) {
-                        uniquePerDay.put(set.getLong("date"), set.getInt("session_count"));
+                        uniquePerDay.put(set.getLong("date"), set.getInt("sessionCount"));
                     }
                     return uniquePerDay;
                 }
@@ -989,7 +989,7 @@ public class SessionQueries {
     }
 
     public static Query<Double> afkTimePercentage(long after, long before, List<ServerUUID> serverUUIDs) {
-        String sql = SELECT + "SUM(" + SessionsTable.AFK_TIME + ")*1.0/SUM(" + SessionsTable.SESSION_END + '-' + SessionsTable.SESSION_START + ") as afk_time_perc" +
+        String sql = SELECT + "SUM(" + SessionsTable.AFK_TIME + ")*1.0/SUM(" + SessionsTable.SESSION_END + '-' + SessionsTable.SESSION_START + ") as afkTimePerc" +
                 FROM + SessionsTable.TABLE_NAME +
                 WHERE + SessionsTable.SESSION_END + ">=?" +
                 AND + SessionsTable.SESSION_START + "<=?" +
@@ -1003,7 +1003,7 @@ public class SessionQueries {
 
             @Override
             public Double processResults(ResultSet set) throws SQLException {
-                return set.next() ? set.getDouble("afk_time_perc") : 0.0;
+                return set.next() ? set.getDouble("afkTimePerc") : 0.0;
             }
         };
     }
@@ -1152,7 +1152,7 @@ public class SessionQueries {
             String selectAggregates = SELECT +
                     playtimeColumn(db.getSql(), after, before) + ',' +
                     activePlaytimeColumn(db.getSql(), after, before) + ',' +
-                    "COUNT(1) as session_count" +
+                    "COUNT(1) as sessionCount" +
                     FROM + SessionsTable.TABLE_NAME +
                     WHERE + SessionsTable.SESSION_START + ">=?" +
                     AND + SessionsTable.SESSION_START + "<?" +
@@ -1169,20 +1169,20 @@ public class SessionQueries {
                 @Override
                 public Map<String, Long> processResults(ResultSet set) throws SQLException {
                     if (set.next()) {
-                        long sessionCount = set.getLong("session_count");
+                        long sessionCount = set.getLong("sessionCount");
                         long playtime = set.getLong("playtime");
                         long activePlaytime = set.getLong("active_playtime");
                         int playerCount = userIds.size();
                         return Maps.builder(String.class, Long.class)
-                                .put("total_playtime", playtime)
-                                .put("average_playtime", playerCount != 0 ? playtime / playerCount : -1L)
-                                .put("total_afk_playtime", playtime - activePlaytime)
-                                .put("average_afk_playtime", playerCount != 0 ? (playtime - activePlaytime) / playerCount : -1L)
-                                .put("total_active_playtime", activePlaytime)
-                                .put("average_active_playtime", playerCount != 0 ? activePlaytime / playerCount : -1L)
-                                .put("total_sessions", sessionCount)
-                                .put("average_sessions", playerCount != 0 ? sessionCount / playerCount : -1L)
-                                .put("average_session_length", sessionCount != 0 ? playtime / sessionCount : -1L)
+                                .put("totalPlaytime", playtime)
+                                .put("averagePlaytime", playerCount != 0 ? playtime / playerCount : -1L)
+                                .put("totalAfkPlaytime", playtime - activePlaytime)
+                                .put("averageAfkPlaytime", playerCount != 0 ? (playtime - activePlaytime) / playerCount : -1L)
+                                .put("totalActivePlaytime", activePlaytime)
+                                .put("averageActivePlaytime", playerCount != 0 ? activePlaytime / playerCount : -1L)
+                                .put("totalSessions", sessionCount)
+                                .put("averageSessions", playerCount != 0 ? sessionCount / playerCount : -1L)
+                                .put("averageSessionLength", sessionCount != 0 ? playtime / sessionCount : -1L)
                                 .build();
                     } else {
                         return Collections.emptyMap();
@@ -1330,5 +1330,109 @@ public class SessionQueries {
                 return extractDataFromSessionSelectStatement(set);
             }
         };
+    }
+
+    /*
+     * Lightweight session select for a single player.
+     * <p>
+     * Selects only the columns needed for playtime and join address calculations, without kills or world times,
+     * Like {@link #SELECT_SESSIONS_STATEMENT}, the session needs a user, a server and at least one world times row
+     * with an existing world. The join address is optional, because some old sessions don't have one.
+     */
+    private static final String SELECT_LIGHTWEIGHT_SESSIONS_OF_PLAYER = SELECT +
+            "server." + ServerTable.SERVER_UUID + " as server_uuid," +
+            "s." + SessionsTable.SESSION_START + " as session_start," +
+            "s." + SessionsTable.SESSION_END + " as session_end," +
+            "s." + SessionsTable.AFK_TIME + " as afk_time," +
+            "j." + JoinAddressTable.JOIN_ADDRESS + " as join_address" +
+            FROM + SessionsTable.TABLE_NAME + " s" +
+            LEFT_JOIN + JoinAddressTable.TABLE_NAME + " j on s." + SessionsTable.JOIN_ADDRESS_ID + "=j." + JoinAddressTable.ID +
+            INNER_JOIN + UsersTable.TABLE_NAME + " u on u." + UsersTable.ID + "=s." + SessionsTable.USER_ID +
+            INNER_JOIN + ServerTable.TABLE_NAME + " server on server." + ServerTable.ID + "=s." + SessionsTable.SERVER_ID +
+            WHERE + "s." + SessionsTable.USER_ID + "=" + UsersTable.SELECT_USER_ID +
+            AND + "EXISTS (" + SELECT + "1" + FROM + WorldTimesTable.TABLE_NAME + " wt" +
+            INNER_JOIN + WorldTable.TABLE_NAME + " w ON wt." + WorldTimesTable.WORLD_ID + "=w." + WorldTable.ID +
+            WHERE + "wt." + WorldTimesTable.SESSION_ID + "=s." + SessionsTable.ID +
+            AND + "wt." + WorldTimesTable.USER_ID + "=s." + SessionsTable.USER_ID + ')';
+
+    /**
+     * Fetch sessions of a player that overlap the given time range, without kill, world time or other extra data.
+     * <p>
+     * Only start, end, afk time, server and join address are filled in. Intended for placeholders that need
+     * playtime within a window, so they don't need to load every session of the player with all extra data.
+     *
+     * @param playerUUID UUID of the player.
+     * @param after      Sessions that ended at or after this epoch ms are included.
+     * @param before     Sessions that started at or before this epoch ms are included.
+     * @return List of sessions, most recent first.
+     */
+    public static Query<List<FinishedSession>> fetchSessionsOfPlayerWithoutExtraData(UUID playerUUID, long after, long before) {
+        String sql = SELECT_LIGHTWEIGHT_SESSIONS_OF_PLAYER +
+                AND + "s." + SessionsTable.SESSION_END + ">=?" +
+                AND + "s." + SessionsTable.SESSION_START + "<=?" +
+                ORDER_BY + "s." + SessionsTable.SESSION_START + " DESC";
+        return new QueryStatement<>(sql, 100) {
+            @Override
+            public void prepare(PreparedStatement statement) throws SQLException {
+                statement.setString(1, playerUUID.toString());
+                statement.setLong(2, after);
+                statement.setLong(3, before);
+            }
+
+            @Override
+            public List<FinishedSession> processResults(ResultSet set) throws SQLException {
+                return extractLightweightSessions(playerUUID, set);
+            }
+        };
+    }
+
+    /**
+     * Fetch the most recently started session of a player, without kill, world time or other extra data.
+     *
+     * @param playerUUID UUID of the player.
+     * @return The latest session with start, end, afk time, server and join address, or empty if none is stored.
+     */
+    public static Query<Optional<FinishedSession>> fetchLatestSessionOfPlayerWithoutExtraData(UUID playerUUID) {
+        return db -> {
+            String sql = SELECT_LIGHTWEIGHT_SESSIONS_OF_PLAYER +
+                    ORDER_BY + "s." + SessionsTable.SESSION_START + " DESC" +
+                    LIMIT + 1;
+            if (db.getType() == DBType.MYSQL) {
+                sql = sql.replace(SessionsTable.TABLE_NAME + " s", SessionsTable.TABLE_NAME + " s FORCE INDEX(plan_session_user_start)");
+            }
+            return db.query(new QueryStatement<>(sql) {
+                @Override
+                public void prepare(PreparedStatement statement) throws SQLException {
+                    statement.setString(1, playerUUID.toString());
+                }
+
+                @Override
+                public Optional<FinishedSession> processResults(ResultSet set) throws SQLException {
+                    return extractLightweightSessions(playerUUID, set).stream().findFirst();
+                }
+            });
+        };
+    }
+
+    private static List<FinishedSession> extractLightweightSessions(UUID playerUUID, ResultSet set) throws SQLException {
+        // Every join is 1-to-1, so each row is a separate session.
+        List<FinishedSession> sessions = new ArrayList<>();
+        while (set.next()) {
+            DataMap extraData = new DataMap();
+            String joinAddress = set.getString("join_address");
+            if (joinAddress != null) {
+                extraData.put(JoinAddress.class, new JoinAddress(joinAddress));
+            }
+            sessions.add(new FinishedSession(
+                    playerUUID,
+                    ServerUUID.fromString(set.getString("server_uuid")),
+                    set.getLong("session_start"),
+                    set.getLong("session_end"),
+                    set.getLong("afk_time"),
+                    extraData
+            ));
+        }
+        sessions.sort(new DateHolderRecentComparator());
+        return sessions;
     }
 }

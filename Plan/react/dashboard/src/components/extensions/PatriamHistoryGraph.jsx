@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useState} from "react";
 import LineGraph from "../graphs/LineGraph";
-import {usePreferences} from "../../hooks/preferencesHook.jsx";
+import {usePreferences} from "../../hooks/preferences/preferencesHook.tsx";
 import {useTimeAmountFormatter} from "../../util/format/useTimeAmountFormatter.js";
 import {useDateFormatter} from "../../util/format/useDateFormatter.js";
 import {useDecimalFormatter} from "../../util/format/useDecimalFormatter.js";

@@ -57,11 +57,11 @@ const LoginForm = ({login, active, loggingIn, usernameRef}) => {
             </ActionButton>
         </form>
     );
-}
+};
 
 const ColorChooserButton = () => {
-    const {t} = useTranslation();
-    const {toggleColorChooser} = useTheme();
+    const { t } = useTranslation();
+    const { toggleColorChooser } = useTheme();
 
     return (
         <div className='patriam-theme-control'>
@@ -70,32 +70,35 @@ const ColorChooserButton = () => {
                 <Fa icon={faPalette}/> <span>Appearance</span>
             </button>
         </div>
-    )
-}
-const ForgotPasswordButton = ({onClick}) => {
-    const {t} = useTranslation();
+    );
+};
+const ForgotPasswordButton = ({ onClick }) => {
+    const { t } = useTranslation();
 
     return (
         <div className='text-center'>
             <button type="button" className='patriam-text-button small' onClick={onClick}>{t('html.login.forgotPassword')}</button>
         </div>
-    )
-}
+    );
+};
 
 const CreateAccountLink = () => {
-    const {t} = useTranslation();
+    const { t } = useTranslation();
 
     return (
         <div className='text-center'>
-            <Link to='/register' className='col-theme small'>{t('html.login.register')}</Link>
+            <Link to='/register' className='col-theme small'>
+                {t('html.login.register')}
+            </Link>
         </div>
-    )
-}
+    );
+};
 
 const LoginPage = () => {
-    const {t} = useTranslation();
+    const { t } = useTranslation();
     const navigate = useNavigate();
-    const {authLoaded, authRequired, loggedIn, updateLoginDetails} = useAuth();
+    const { authLoaded, authRequired, loggedIn, updateLoginDetails } =
+        useAuth();
 
     const [forgotPasswordModalOpen, setForgotPasswordModalOpen] = useState(false);
     const [forumSignIn, setForumSignIn] = useState(false);
@@ -106,7 +109,7 @@ const LoginPage = () => {
     const focusAfterSwitch = useRef(false);
     const showPlanAccount = !forumSignIn || planAccountSelected;
 
-    const [successMessage, setSuccessMessage] = useState('')
+    const [successMessage, setSuccessMessage] = useState('');
     const [failMessage, setFailMessage] = useState('');
     const [redirectTo, setRedirectTo] = useState(undefined);
 
@@ -153,19 +156,27 @@ const LoginPage = () => {
     }, []);
 
     const redirectAfterLogin = () => {
-        if (redirectTo && !redirectTo.startsWith('http') && !redirectTo.startsWith('file') && !redirectTo.startsWith('javascript')) {
+        if (
+            redirectTo &&
+            !redirectTo.startsWith('http') &&
+            !redirectTo.startsWith('file') &&
+            !redirectTo.startsWith('javascript')
+        ) {
             // Normalize the URL so that it can't redirect to different domain.
             try {
                 const redirectUrl = new URL(
-                    redirectTo.substring(redirectTo.indexOf('/')) + (window.location.hash ? window.location.hash : ''),
-                    window.location.protocol + '//' + window.location.host
+                    redirectTo.substring(redirectTo.indexOf('/')) +
+                        (window.location.hash ? window.location.hash : ''),
+                    window.location.protocol + '//' + window.location.host,
                 );
-                if (redirectUrl.pathname.includes("//")) {
+                if (redirectUrl.pathname.includes('//')) {
                     // Invalid redirect URL, something fishy might be going on, redirect to /
                     navigate('/');
                 } else {
                     navigate(
-                        redirectUrl.pathname + redirectUrl.search + redirectUrl.hash
+                        redirectUrl.pathname +
+                            redirectUrl.search +
+                            redirectUrl.hash,
                     );
                 }
             } catch (e) {
@@ -183,7 +194,9 @@ const LoginPage = () => {
             return setFailMessage(t('html.register.error.noUsername'));
         }
         if (username.length > 50) {
-            return setFailMessage(t('html.register.error.usernameLength') + username.length);
+            return setFailMessage(
+                t('html.register.error.usernameLength') + username.length,
+            );
         }
         if (!password || password.length < 1) {
             return setFailMessage(t('html.register.error.noPassword'));
@@ -211,16 +224,16 @@ const LoginPage = () => {
         } finally {
             setLoggingIn(false);
         }
-    }
+    };
 
     useEffect(() => {
-        if (authLoaded && !authRequired || loggedIn) {
+        if ((authLoaded && !authRequired) || loggedIn) {
             navigate('../');
         }
     }, [authLoaded]);
 
     if (!authLoaded) {
-        return <></>
+        return <></>;
     }
 
     return (
@@ -283,11 +296,14 @@ const LoginPage = () => {
                 </footer>
             </div>
             <aside>
-                <ColorSelectorModal/>
-                <ForgotPasswordModal show={forgotPasswordModalOpen} toggle={togglePasswordModal}/>
+                <ColorSelectorModal />
+                <ForgotPasswordModal
+                    show={forgotPasswordModalOpen}
+                    toggle={togglePasswordModal}
+                />
             </aside>
         </>
-    )
+    );
 };
 
-export default LoginPage
+export default LoginPage;

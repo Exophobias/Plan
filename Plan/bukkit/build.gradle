@@ -23,6 +23,7 @@ dependencies {
     testImplementation(testFixtures(project(":common")))
     testImplementation(project(":extensions:adventure"))
     testImplementation bukkitApi
+    testImplementation "me.clip:placeholderapi:$placeholderapiVersion"
 }
 
 compileJava {

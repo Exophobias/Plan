@@ -33,6 +33,8 @@ import java.util.Set;
 public enum DatapointType {
     AFK_TIME(AfkTime.class, DatapointCacheKey.SESSION),
     AFK_TIME_PERCENTAGE(AfkTimePercentage.class, DatapointCacheKey.SESSION),
+    AFK_TIME_PERCENTAGE_REGULAR_PLAYER_AVERAGE(AfkTimePercentageRegularPlayerAverage.class, DatapointCacheKey.SESSION),
+    AFK_TIME_REGULAR_PLAYER_AVERAGE(AfkTimeRegularPlayerAverage.class, DatapointCacheKey.SESSION),
     CHUNKS_AVERAGE(ChunksAverage.class, DatapointCacheKey.TPS),
     CHUNKS_PER_PLAYER(ChunksPerPlayer.class, DatapointCacheKey.TPS),
     CPU_AVERAGE(CPUAverage.class, DatapointCacheKey.TPS),
@@ -55,20 +57,28 @@ public enum DatapointType {
     MSPT_IMPACT_PER_PLAYER(MSPTImpactPerPlayer.class, DatapointCacheKey.TPS),
     NEW_PLAYERS(NewPlayers.class, DatapointCacheKey.SESSION),
     NEW_PLAYERS_AVERAGE(NewPlayersPerDayAverage.class, DatapointCacheKey.SESSION),
+    TOTAL_PLAYERS(TotalPlayers.class, DatapointCacheKey.SESSION),
     NEW_PLAYER_RETENTION(NewPlayerRetention.class, DatapointCacheKey.SESSION),
     PLAYERS_ONLINE(PlayersOnlineCurrent.class, DatapointCacheKey.TPS),
     PLAYERS_ONLINE_AVERAGE(PlayersOnlineAverage.class, DatapointCacheKey.TPS),
     PLAYERS_ONLINE_PEAK(PlayersOnlinePeak.class, DatapointCacheKey.TPS),
     PLAYER_KILLS(PlayerKills.class, DatapointCacheKey.SESSION),
+    KDR_AVERAGE(KDRAverage.class, DatapointCacheKey.SESSION),
+    MOB_KDR_AVERAGE(MobKDRAverage.class, DatapointCacheKey.SESSION),
+    MOB_DEATHS(MobDeaths.class, DatapointCacheKey.SESSION),
     PLAYTIME(Playtime.class, DatapointCacheKey.SESSION),
     PLAYTIME_PER_DAY_AVERAGE(PlaytimePerDayAverage.class, DatapointCacheKey.SESSION),
     PLAYTIME_PER_PLAYER_AVERAGE(PlaytimePerPlayerAverage.class, DatapointCacheKey.SESSION),
+    PLAYTIME_PER_REGULAR_PLAYER_AVERAGE(PlaytimePerRegularPlayerAverage.class, DatapointCacheKey.SESSION),
     RAM_AVERAGE(RAMAverage.class, DatapointCacheKey.TPS),
     REGULAR_PLAYERS(RegularPlayers.class, DatapointCacheKey.SESSION),
+    NEW_TO_REGULAR(NewToRegular.class, DatapointCacheKey.SESSION),
+    REGULAR_TO_INACTIVE(RegularToInactive.class, DatapointCacheKey.SESSION),
     SERVER_OCCUPIED(ServerOccupied.class, DatapointCacheKey.SESSION, DatapointCacheKey.TPS),
     SERVER_PIE(ServerPie.class, DatapointCacheKey.SESSION),
     SESSION_COUNT(SessionCount.class, DatapointCacheKey.SESSION),
     SESSION_LENGTH_AVERAGE(SessionLengthAverage.class, DatapointCacheKey.SESSION),
+    SESSION_LENGTH_REGULAR_PLAYER_AVERAGE(SessionLengthRegularPlayerAverage.class, DatapointCacheKey.SESSION),
     TPS_AVERAGE(TPSAverage.class, DatapointCacheKey.TPS),
     TPS_LOW_SPIKES(TPSLowSpikes.class, DatapointCacheKey.TPS),
     UNIQUE_PLAYERS_AVERAGE(UniquePlayersPerDayAverage.class, DatapointCacheKey.SESSION),
@@ -76,7 +86,8 @@ public enum DatapointType {
     UPTIME(Uptime.class, DatapointCacheKey.TPS),
     UPTIME_CURRENT(UptimeCurrent.class),
     WORLD_PIE(WorldPie.class, DatapointCacheKey.SESSION),
-    MSPT_MAX_95TH(MSPTMax95th.class, DatapointCacheKey.TPS);
+    MSPT_MAX_95TH(MSPTMax95th.class, DatapointCacheKey.TPS),
+    TOP_WEAPONS(TopWeapons.class, DatapointCacheKey.SESSION);
 
     private final Class<? extends Datapoint<?>> datapointClass;
     private final DatapointCacheKey[] cacheKeys;

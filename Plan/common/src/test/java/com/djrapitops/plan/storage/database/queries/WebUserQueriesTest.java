@@ -24,6 +24,7 @@ import com.djrapitops.plan.delivery.web.resolver.request.Request;
 import com.djrapitops.plan.delivery.web.resolver.request.URIPath;
 import com.djrapitops.plan.delivery.web.resolver.request.URIQuery;
 import com.djrapitops.plan.delivery.webserver.auth.forum.ForumIdentity;
+import com.djrapitops.plan.delivery.webserver.ResponseFactory;
 import com.djrapitops.plan.delivery.webserver.auth.forum.ForumUser;
 import com.djrapitops.plan.delivery.webserver.resolver.json.metadata.PreferencesJSONResolver;
 import com.djrapitops.plan.delivery.webserver.resolver.json.metadata.StorePreferencesJSONResolver;
@@ -110,7 +111,7 @@ public interface WebUserQueriesTest extends DatabaseTestPreparer {
 
         ActiveCookieStore cookieStore = createActiveCookieStore();
 
-        String cookie = cookieStore.generateNewCookie(user, TestConstants.IPV4_ADDRESS);
+        String cookie = cookieStore.generateNewCookie(user, TestConstants.IPV4_ADDRESS).join();
 
         Map<String, CookieMetadata> result = db().query(WebUserQueries.fetchActiveCookies());
         Map<String, CookieMetadata> expected = Collections.singletonMap(cookie, new CookieMetadata(user, 0, TestConstants.IPV4_ADDRESS));
@@ -126,7 +127,7 @@ public interface WebUserQueriesTest extends DatabaseTestPreparer {
 
         ActiveCookieStore cookieStore = createActiveCookieStore();
 
-        String cookie = cookieStore.generateNewCookie(user, TestConstants.IPV4_ADDRESS);
+        String cookie = cookieStore.generateNewCookie(user, TestConstants.IPV4_ADDRESS).join();
 
         cookieStore.removeCookie(cookie);
 
@@ -141,7 +142,7 @@ public interface WebUserQueriesTest extends DatabaseTestPreparer {
 
         ActiveCookieStore cookieStore = createActiveCookieStore();
 
-        String cookie = cookieStore.generateNewCookie(user, TestConstants.IPV4_ADDRESS);
+        String cookie = cookieStore.generateNewCookie(user, TestConstants.IPV4_ADDRESS).join();
 
         db().executeTransaction(new RemoveWebUserTransaction(WEB_USERNAME));
 
@@ -393,7 +394,9 @@ public interface WebUserQueriesTest extends DatabaseTestPreparer {
         WebUser other = forumViewer("https://forums.example.test", "43", "another-login");
         byte[] body = "{\"firstDay\":4,\"username\":\"another-login\",\"authenticationSubject\":\"43\"}".getBytes(StandardCharsets.UTF_8);
         Request request = new Request("POST", new URIPath("/v1/storePreferences"), new URIQuery(""), user, Map.of(), body, "127.0.0.1");
-        new StorePreferencesJSONResolver(dbSystem()).resolve(request);
+        var response = new StorePreferencesJSONResolver(dbSystem(), Mockito.mock(ResponseFactory.class))
+                .resolveAsync(request).join().orElseThrow();
+        assertEquals(200, response.getCode());
         assertEquals(4, db().query(WebUserQueries.fetchPreferences(user)).orElseThrow().getFirstDay());
         assertTrue(db().query(WebUserQueries.fetchPreferences(other)).isEmpty());
         String json = new PreferencesJSONResolver(config(), dbSystem()).resolve(

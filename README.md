@@ -1,3 +1,16 @@
+> Patriam integration through official `29787c601` (November 19, 2026) retains protected
+> forum login, Referrals/Store/Reports, uncapped history and active-playtime snapshots.
+> The fork API is independently versioned `5.9-R1.3-patriam.8`; Economy and NamelessBridge
+> must use that coordinate. Deprecated extractor entry points remain for binary compatibility.
+> Incoming datapoints, timeframe presets and asynchronous preference saves are included.
+> SQLite registration migration now detects the username index by its actual column and
+> preserves rows plus code uniqueness; repeated migration is a no-op. The contributor-image
+> publication workflow runs only in the official upstream repository.
+> Permission-filtered command help/denial, cookie clearing on disable and configured-offset
+> historical dates remain authoritative. Browser-local DST is not applied to server history.
+> Header-based access identity continues to use the configured X-Forwarded-For contract;
+> accepting CF-Connecting-IP first requires a separately verified trusted-proxy configuration.
+
 ![Player Analytics](https://raw.githubusercontent.com/plan-player-analytics/drawio-diagrams-storage/master/image/header/main-header-Plan.jpg)
 
 [![CI](https://github.com/plan-player-analytics/Plan/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/plan-player-analytics/Plan/actions/workflows/ci.yml)
@@ -14,7 +27,7 @@ Player Analytics is a fully-fledged solution for the analytics needs of your Min
 
 Plan supports multiple different platforms and versions; Spigot, Paper, Fabric, Sponge, SpongeForge, Bungeecord, Velocity, Folia & all derivatives - One jar for all platforms.
 
-This Patriam fork's public API `5.9-R0.1-patriam.2` adds
+This Patriam fork's public API adds
 `CommonQueries.fetchActivePlaytimeSnapshot(playerUUID, serverUUID)` for trusted reward eligibility.
 It counts completed, pending-storage and online sessions once, subtracts AFK time, and withholds
 the current idle gap until an action confirms activity. A per-player session generation guards the

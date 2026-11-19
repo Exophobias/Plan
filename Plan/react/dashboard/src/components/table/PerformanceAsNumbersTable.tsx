@@ -16,7 +16,6 @@ import React from 'react';
 import { FontAwesomeIcon as Fa } from '@fortawesome/react-fontawesome';
 import { faQuestionCircle } from '@fortawesome/free-regular-svg-icons';
 import { QueryDatapointTable } from './QueryDatapointTable';
-import { MS_24H, MS_MONTH, MS_WEEK } from '../../util/format/useDateFormatter';
 import { DatapointType } from '../../dataHooks/model/datapoint/Datapoint';
 import { OnlineActivityType } from '../../dataHooks/model/GenericFilter';
 import { Server } from '../../hooks/model/Metadata';
@@ -46,50 +45,10 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
 
     return (
         <QueryDatapointTable
+            id={'performance-as-numbers'}
+            defaultPreset={'monthByWeeks'}
             filter={{ server: servers.map((s) => s.serverUUID) }}
-            columns={[
-                {
-                    key: '30d',
-                    filter: { afterMillisAgo: MS_MONTH },
-                },
-                {
-                    key: '7d-1',
-                    filter: {
-                        afterMillisAgo: MS_WEEK * 4,
-                        beforeMillisAgo: MS_WEEK * 3,
-                    },
-                    label: t('html.label.time.week') + ' 1',
-                },
-                {
-                    key: '7d-2',
-                    filter: {
-                        afterMillisAgo: MS_WEEK * 3,
-                        beforeMillisAgo: MS_WEEK * 2,
-                    },
-                    label: t('html.label.time.week') + ' 2',
-                },
-                {
-                    key: '7d-3',
-                    filter: {
-                        afterMillisAgo: MS_WEEK * 2,
-                        beforeMillisAgo: MS_WEEK,
-                    },
-                    label: t('html.label.time.week') + ' 3',
-                },
-                {
-                    key: '7d-4',
-                    filter: { afterMillisAgo: MS_WEEK },
-                    label:
-                        t('html.label.time.week') +
-                        ' 4 (' +
-                        t('html.label.last7days') +
-                        ')',
-                },
-                {
-                    key: '1d',
-                    filter: { afterMillisAgo: MS_24H },
-                },
-            ]}
+            showTrend
             rows={[
                 {
                     // TODO Total and average/server downtime and uptime
@@ -101,6 +60,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                         ' (' +
                         t('generic.noData') +
                         ')',
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.UPTIME,
@@ -114,6 +74,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     color: 'tps-low-spikes',
                     icon: faExclamationCircle,
                     text: t('html.label.lowTpsSpikes'),
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.MSPT_AVERAGE_LOW_TPS,
@@ -121,6 +82,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     icon: faStopwatch,
                     text: t('html.label.averageMsptLowTPS'),
                     indent: true,
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.MSPT_MAX_95TH_LOW_TPS,
@@ -128,6 +90,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     icon: faStopwatch,
                     text: t('html.label.maxMsptLowTPS'),
                     indent: true,
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.PLAYERS_ONLINE_AVERAGE,
@@ -172,6 +135,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                         </>
                     ),
                     key: 'average-mspt',
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.MSPT_AVERAGE,
@@ -183,6 +147,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     text: t('html.label.whileIdle'),
                     key: 'average-mspt-idle',
                     indent: true,
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.MSPT_IMPACT_PER_PLAYER,
@@ -190,6 +155,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     icon: faUsers,
                     text: t('html.label.msptImpactPlayer'),
                     indent: true,
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.MSPT_IMPACT_PER_CHUNK,
@@ -197,6 +163,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     icon: faMap,
                     text: t('html.label.msptImpactChunk'),
                     indent: true,
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.MSPT_MAX_95TH,
@@ -204,6 +171,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     icon: faStopwatch,
                     text: t('html.label.msptPercentileMax', { percentile: 95 }),
                     key: 'max-95h-mspt',
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.MSPT_JITTER_AVERAGE,
@@ -219,6 +187,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                         extra: { activityType: OnlineActivityType.ACTIVE },
                     },
                     key: 'mspt-jitter-average',
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.MSPT_JITTER_MAX,
@@ -233,6 +202,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     },
                     key: 'mspt-jitter-max',
                     boldBottom: true,
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.ENTITIES_AVERAGE,
@@ -248,6 +218,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                         </>
                     ),
                     key: 'average-entities',
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.ENTITIES_PER_CHUNK,
@@ -255,6 +226,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     icon: faMap,
                     text: t('html.label.averageEntitiesPerChunk'),
                     indent: true,
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.CHUNKS_AVERAGE,
@@ -270,6 +242,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                         </>
                     ),
                     key: 'average-chunks',
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.CHUNKS_PER_PLAYER,
@@ -278,12 +251,14 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     text: t('html.label.averageChunksPerPlayer'),
                     indent: true,
                     boldBottom: true,
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.CPU_AVERAGE,
                     color: 'cpu',
                     icon: faTachometerAlt,
                     text: t('html.label.averageCpuUsage'),
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.CPU_AVERAGE,
@@ -295,6 +270,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     text: t('html.label.whileActive'),
                     key: 'average-cpu-active',
                     indent: true,
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.CPU_AVERAGE,
@@ -306,6 +282,7 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     text: t('html.label.whileIdle'),
                     key: 'average-cpu-idle',
                     indent: true,
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.CPU_IMPACT_PER_PLAYER,
@@ -313,12 +290,14 @@ const PerformanceAsNumbersTable = ({ servers }: Props) => {
                     icon: faUsers,
                     text: t('html.label.cpuImpactPerPlayer'),
                     indent: true,
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.RAM_AVERAGE,
                     color: 'ram',
                     icon: faMicrochip,
                     text: t('html.label.averageRamUsage'),
+                    trendDownGood: true,
                 },
                 {
                     dataType: DatapointType.DISK_MAX,

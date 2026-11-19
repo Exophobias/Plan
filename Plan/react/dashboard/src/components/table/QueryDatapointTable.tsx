@@ -5,7 +5,6 @@ import {
     NumericDatapointType,
 } from '../../dataHooks/model/datapoint/Datapoint';
 import { FontAwesomeIcon as Fa } from '@fortawesome/react-fontawesome';
-import ComparingLabel from '../trend/ComparingLabel';
 import { useTheme } from '../../hooks/themeHook';
 import { IconProp } from '@fortawesome/fontawesome-svg-core';
 import {
@@ -17,8 +16,15 @@ import FormattedDay from '../text/FormattedDay';
 import { useAuth } from '../../hooks/authenticationHook';
 import { useTranslation } from 'react-i18next';
 import { MS_24H, MS_MONTH, MS_WEEK } from '../../util/format/useDateFormatter';
+import {
+    ALL_TIMEFRAME_PRESETS,
+    TimeframePreset,
+} from '../../util/datapointTablePresets';
+import { useDatapointTimeframe } from './presets/useDatapointTimeframe';
+import TimeframeControl from './presets/TimeframeControl';
+import { SEPARATOR } from '../../util/presetSeparator';
 
-type Column = {
+export type Column = {
     filter: GenericFilter;
     label?: string;
     key: string;
@@ -27,22 +33,24 @@ type Column = {
 type Row = {
     dataType: DatapointType;
     permission?: string;
-    icon: IconProp;
+    icon: IconProp | IconProp[];
     key?: string;
     text: string | React.ReactNode;
-    color: string;
+    color: string | string[];
     filter?: GenericFilter;
     bold?: boolean;
     title?: string;
     hidden?: boolean;
     indent?: boolean;
     boldBottom?: boolean;
+    trendDownGood?: boolean;
 };
 
 type Props = {
-    comparisonHeader?: string;
+    id: string;
+    defaultPreset: TimeframePreset;
+    presets?: (TimeframePreset | typeof SEPARATOR)[];
     filter: GenericFilter;
-    columns: Column[];
     rows: Row[];
     showTrend?: boolean;
 };
@@ -83,15 +91,19 @@ const FilterHeader = ({ filter, label }: Column) => {
 };
 
 export const QueryDatapointTable = ({
-    comparisonHeader,
+    id,
+    defaultPreset,
+    presets = ALL_TIMEFRAME_PRESETS,
     filter,
-    columns,
     rows,
     showTrend,
 }: Props) => {
     const { t } = useTranslation();
+    const timeframe = useDatapointTimeframe(id, defaultPreset);
+    const { columns } = timeframe;
     const { nightModeEnabled } = useTheme();
     const { hasPermission } = useAuth();
+    const trendShown = showTrend && columns.length === 2;
 
     return (
         <table
@@ -101,9 +113,11 @@ export const QueryDatapointTable = ({
             <thead className={'sticky-top'}>
                 <tr>
                     <th>
-                        {comparisonHeader && (
-                            <ComparingLabel>{comparisonHeader}</ComparingLabel>
-                        )}
+                        <TimeframeControl
+                            id={id}
+                            presets={presets}
+                            timeframe={timeframe}
+                        />
                     </th>
                     {columns.map((column) => (
                         <FilterHeader
@@ -112,7 +126,7 @@ export const QueryDatapointTable = ({
                             label={column.label}
                         />
                     ))}
-                    {showTrend && <th>{t('html.label.trend')}</th>}
+                    {trendShown && <th>{t('html.label.trend')}</th>}
                 </tr>
             </thead>
             <tbody>
@@ -133,15 +147,34 @@ export const QueryDatapointTable = ({
                                     : undefined
                             }>
                             <td>
-                                <Fa
-                                    icon={row.icon}
-                                    className={'col-' + row.color}
-                                    style={
-                                        row.indent
-                                            ? { marginLeft: '1rem' }
-                                            : undefined
-                                    }
-                                />{' '}
+                                {(() => {
+                                    const icons = Array.isArray(row.icon)
+                                        ? row.icon
+                                        : [row.icon];
+                                    const colors = Array.isArray(row.color)
+                                        ? row.color
+                                        : [row.color];
+                                    return icons.map((icon, idx) => (
+                                        <Fa
+                                            key={idx}
+                                            icon={icon as IconProp}
+                                            className={
+                                                'col-' +
+                                                (colors[idx] || colors[0])
+                                            }
+                                            style={
+                                                idx === 0 && row.indent
+                                                    ? { marginLeft: '1rem' }
+                                                    : idx > 0
+                                                      ? {
+                                                            marginLeft:
+                                                                '0.25rem',
+                                                        }
+                                                      : undefined
+                                            }
+                                        />
+                                    ));
+                                })()}{' '}
                                 {row.text}
                             </td>
                             {columns.map((column) => (
@@ -157,7 +190,7 @@ export const QueryDatapointTable = ({
                                     />
                                 </td>
                             ))}
-                            {showTrend && (
+                            {trendShown && (
                                 <td>
                                     <QueryDatapointTrend
                                         filter={{
@@ -171,6 +204,7 @@ export const QueryDatapointTable = ({
                                         dataType={
                                             row.dataType as NumericDatapointType
                                         }
+                                        downGood={row.trendDownGood}
                                     />
                                 </td>
                             )}

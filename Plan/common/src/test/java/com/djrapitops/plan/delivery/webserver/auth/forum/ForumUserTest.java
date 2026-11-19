@@ -6,6 +6,7 @@ package com.djrapitops.plan.delivery.webserver.auth.forum;
 import com.djrapitops.plan.delivery.web.resolver.request.WebUser;
 import com.djrapitops.plan.delivery.web.resolver.request.Request;
 import com.djrapitops.plan.delivery.web.resolver.Response;
+import com.djrapitops.plan.delivery.web.resolver.exception.ForbiddenException;
 import com.djrapitops.plan.delivery.webserver.ResponseFactory;
 import com.djrapitops.plan.delivery.webserver.http.WebServer;
 import com.djrapitops.plan.delivery.webserver.resolver.RootPageResolver;
@@ -79,7 +80,9 @@ class ForumUserTest {
     @Test
     void normalRootLandingDeniesMappedAccountWithoutAnyPermissions() {
         ForumUser forum = new ForumUser("forum:issuer:42", "Player", identity, new ForumPermissions("no_access", List.of()));
-        assertEquals(403, landing(forum, false).getCode());
+        // The central response resolver now renders this denial as HTTP 403.
+        ForbiddenException denied = assertThrows(ForbiddenException.class, () -> landing(forum, false));
+        assertFalse(denied.isJson());
     }
 
     private static Response landing(ForumUser forum, boolean proxy) {

@@ -46,6 +46,14 @@ public interface DatapointModule {
 
     @Binds
     @IntoSet
+    Datapoint<?> bindAfkTimeRegularPlayerAverage(AfkTimeRegularPlayerAverage afkTimeRegularPlayerAverage);
+
+    @Binds
+    @IntoSet
+    Datapoint<?> bindAfkTimePercentageRegularPlayerAverage(AfkTimePercentageRegularPlayerAverage afkTimePercentageRegularPlayerAverage);
+
+    @Binds
+    @IntoSet
     Datapoint<?> bindServerOccupied(ServerOccupied serverOccupied);
 
     @Binds
@@ -74,7 +82,19 @@ public interface DatapointModule {
 
     @Binds
     @IntoSet
+    Datapoint<?> bindTotalPlayers(TotalPlayers totalPlayers);
+
+    @Binds
+    @IntoSet
     Datapoint<?> bindRegularPlayers(RegularPlayers regularPlayers);
+
+    @Binds
+    @IntoSet
+    Datapoint<?> bindNewToRegular(NewToRegular newToRegular);
+
+    @Binds
+    @IntoSet
+    Datapoint<?> bindRegularToInactive(RegularToInactive regularToInactive);
 
     @Binds
     @IntoSet
@@ -86,11 +106,19 @@ public interface DatapointModule {
 
     @Binds
     @IntoSet
+    Datapoint<?> bindSessionLengthRegularPlayerAverage(SessionLengthRegularPlayerAverage sessionLengthRegularPlayerAverage);
+
+    @Binds
+    @IntoSet
     Datapoint<?> bindDeaths(Deaths deaths);
 
     @Binds
     @IntoSet
     Datapoint<?> bindPlaytimePerPlayerAverage(PlaytimePerPlayerAverage playtimePerPlayerAverage);
+
+    @Binds
+    @IntoSet
+    Datapoint<?> bindPlaytimePerRegularPlayerAverage(PlaytimePerRegularPlayerAverage playtimePerRegularPlayerAverage);
 
     @Binds
     @IntoSet
@@ -115,6 +143,18 @@ public interface DatapointModule {
     @Binds
     @IntoSet
     Datapoint<?> bindPlayerKills(PlayerKills playerKills);
+
+    @Binds
+    @IntoSet
+    Datapoint<?> bindKDRAverage(KDRAverage kdrAverage);
+
+    @Binds
+    @IntoSet
+    Datapoint<?> bindMobKDRAverage(MobKDRAverage mobKdrAverage);
+
+    @Binds
+    @IntoSet
+    Datapoint<?> bindMobDeaths(MobDeaths mobDeaths);
 
     @Binds
     @IntoSet
@@ -215,4 +255,8 @@ public interface DatapointModule {
     @Binds
     @IntoSet
     Datapoint<?> bindMSPTMax95th(MSPTMax95th msptMax95th);
+
+    @Binds
+    @IntoSet
+    Datapoint<?> bindTopWeapons(TopWeapons topWeapons);
 }

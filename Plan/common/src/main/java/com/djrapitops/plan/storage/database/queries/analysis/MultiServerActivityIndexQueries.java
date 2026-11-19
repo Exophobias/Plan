@@ -16,6 +16,7 @@
  */
 package com.djrapitops.plan.storage.database.queries.analysis;
 
+import com.djrapitops.plan.delivery.domain.mutators.ActivityIndex;
 import com.djrapitops.plan.identification.ServerUUID;
 import com.djrapitops.plan.storage.database.queries.Query;
 import com.djrapitops.plan.storage.database.queries.QueryAllStatement;
@@ -110,7 +111,7 @@ public class MultiServerActivityIndexQueries {
                 WHERE + (serverUUIDs.isEmpty()
                 ? ""
                 : "ps." + SessionsTable.SERVER_ID + " IN " + ServerTable.selectServerIds(serverUUIDs) +
-                  AND) + "ps." + SessionsTable.SESSION_END + ">=" + threeWeeksAgo + " " +
+                AND) + "ps." + SessionsTable.SESSION_END + ">=" + threeWeeksAgo + " " +
                 AND + "ps." + SessionsTable.SESSION_START + "<" + date + " " +
                 GROUP_BY + "ps." + SessionsTable.USER_ID;
 
@@ -124,6 +125,7 @@ public class MultiServerActivityIndexQueries {
 
         if (serverUUIDs.isEmpty()) {
             return SELECT + "u." + UsersTable.ID + " as user_id, " +
+                    "u." + UsersTable.REGISTERED + ", " +
                     activityIndex +
                     FROM + UsersTable.TABLE_NAME + " u " +
                     LEFT_JOIN + "( " + selectWeeks + ") s ON s." + SessionsTable.USER_ID + "=u." + UsersTable.ID +
@@ -135,6 +137,7 @@ public class MultiServerActivityIndexQueries {
                     GROUP_BY + UserInfoTable.USER_ID;
             return SELECT +
                     "u." + UserInfoTable.USER_ID + ", " +
+                    "u." + UserInfoTable.REGISTERED + ", " +
                     activityIndex +
                     FROM + "(" + selectUserIds + ") u " +
                     LEFT_JOIN + "( " + selectWeeks + ") s ON s." + SessionsTable.USER_ID + "=u." + UserInfoTable.USER_ID +
@@ -154,7 +157,7 @@ public class MultiServerActivityIndexQueries {
                 week(threeWeeksAgo, twoWeeksAgo, "w3") +
                 FROM + SessionsTable.TABLE_NAME + " ps " +
                 WHERE + (serverUUIDs.isEmpty() ? "" : "ps." + SessionsTable.SERVER_ID + " IN " + ServerTable.selectServerIds(serverUUIDs) +
-                                                      AND) + "ps." + SessionsTable.USER_ID + "=" + UsersTable.SELECT_USER_ID +
+                AND) + "ps." + SessionsTable.USER_ID + "=" + UsersTable.SELECT_USER_ID +
                 AND + "ps." + SessionsTable.SESSION_END + ">=" + threeWeeksAgo + " " +
                 AND + "ps." + SessionsTable.SESSION_START + "<" + date + " " +
                 GROUP_BY + SessionsTable.USER_ID;
@@ -182,6 +185,161 @@ public class MultiServerActivityIndexQueries {
             @Override
             public Double processResults(ResultSet set) throws SQLException {
                 return set.next() ? set.getDouble("activity_index") : 0.0;
+            }
+        };
+    }
+
+    public static Query<Long> averagePlaytimePerRegularPlayer(long after, long before, Collection<ServerUUID> serverUUIDs, long playtimeThreshold) {
+        String selectActivityIndex = selectActivityIndexOfPlayersOnServer(before, playtimeThreshold, serverUUIDs);
+
+        String selectPlaytimePerPlayer = SELECT +
+                "p." + SessionsTable.USER_ID + "," +
+                "SUM(p." + SessionsTable.SESSION_END + "-p." + SessionsTable.SESSION_START + ") as playtime" +
+                FROM + SessionsTable.TABLE_NAME + " p" +
+                INNER_JOIN + '(' + selectActivityIndex + ") q2 on q2." + SessionsTable.USER_ID + "=p." + SessionsTable.USER_ID +
+                WHERE + "p." + SessionsTable.SESSION_END + "<=?" +
+                AND + "p." + SessionsTable.SESSION_START + ">=?" +
+                (serverUUIDs.isEmpty() ? "" : AND + "p." + SessionsTable.SERVER_ID + " IN " + ServerTable.selectServerIds(serverUUIDs) + " ") +
+                AND + "q2.activity_index>=?" +
+                AND + "q2.activity_index<?" +
+                GROUP_BY + "p." + SessionsTable.USER_ID;
+        String selectAverage = SELECT + "AVG(playtime) as average" + FROM + '(' + selectPlaytimePerPlayer + ") q1";
+
+        return new QueryStatement<Long>(selectAverage, 100) {
+            @Override
+            public void prepare(PreparedStatement statement) throws SQLException {
+                statement.setLong(1, before);
+                statement.setLong(2, after);
+                statement.setDouble(3, ActivityIndex.REGULAR);
+                statement.setDouble(4, 5.1);
+            }
+
+            @Override
+            public Long processResults(ResultSet set) throws SQLException {
+                return set.next() ? (long) set.getDouble("average") : 0;
+            }
+        };
+    }
+
+    public static Query<Long> averageAfkPerRegularPlayer(long after, long before, Collection<ServerUUID> serverUUIDs, long playtimeThreshold) {
+        String selectActivityIndex = selectActivityIndexOfPlayersOnServer(before, playtimeThreshold, serverUUIDs);
+
+        String selectAfkPerPlayer = SELECT +
+                "p." + SessionsTable.USER_ID + "," +
+                "SUM(p." + SessionsTable.AFK_TIME + ") as afk" +
+                FROM + SessionsTable.TABLE_NAME + " p" +
+                INNER_JOIN + '(' + selectActivityIndex + ") q2 on q2." + SessionsTable.USER_ID + "=p." + SessionsTable.USER_ID +
+                WHERE + "p." + SessionsTable.SESSION_END + "<=?" +
+                AND + "p." + SessionsTable.SESSION_START + ">=?" +
+                (serverUUIDs.isEmpty() ? "" : AND + "p." + SessionsTable.SERVER_ID + " IN " + ServerTable.selectServerIds(serverUUIDs) + " ") +
+                AND + "q2.activity_index>=?" +
+                AND + "q2.activity_index<?" +
+                GROUP_BY + "p." + SessionsTable.USER_ID;
+        String selectAverage = SELECT + "AVG(afk) as average" + FROM + '(' + selectAfkPerPlayer + ") q1";
+
+        return new QueryStatement<>(selectAverage, 100) {
+            @Override
+            public void prepare(PreparedStatement statement) throws SQLException {
+                statement.setLong(1, before);
+                statement.setLong(2, after);
+                statement.setDouble(3, ActivityIndex.REGULAR);
+                statement.setDouble(4, 5.1);
+            }
+
+            @Override
+            public Long processResults(ResultSet set) throws SQLException {
+                return set.next() ? (long) set.getDouble("average") : 0;
+            }
+        };
+    }
+
+    public static Query<Long> averageSessionLengthPerRegularPlayer(long after, long before, Collection<ServerUUID> serverUUIDs, long playtimeThreshold) {
+        String selectActivityIndex = selectActivityIndexOfPlayersOnServer(before, playtimeThreshold, serverUUIDs);
+
+        String selectSessionLengthPerPlayer = SELECT +
+                "p." + SessionsTable.USER_ID + "," +
+                "p." + SessionsTable.SESSION_END + "-p." + SessionsTable.SESSION_START + " as length" +
+                FROM + SessionsTable.TABLE_NAME + " p" +
+                INNER_JOIN + '(' + selectActivityIndex + ") q2 on q2." + SessionsTable.USER_ID + "=p." + SessionsTable.USER_ID +
+                WHERE + "p." + SessionsTable.SESSION_END + "<=?" +
+                AND + "p." + SessionsTable.SESSION_START + ">=?" +
+                (serverUUIDs.isEmpty() ? "" : AND + "p." + SessionsTable.SERVER_ID + " IN " + ServerTable.selectServerIds(serverUUIDs) + " ") +
+                AND + "q2.activity_index>=?" +
+                AND + "q2.activity_index<?";
+        String selectAverage = SELECT + "AVG(length) as average" + FROM + '(' + selectSessionLengthPerPlayer + ") q1";
+
+        return new QueryStatement<Long>(selectAverage, 100) {
+            @Override
+            public void prepare(PreparedStatement statement) throws SQLException {
+                statement.setLong(1, before);
+                statement.setLong(2, after);
+                statement.setDouble(3, ActivityIndex.REGULAR);
+                statement.setDouble(4, 5.1);
+            }
+
+            @Override
+            public Long processResults(ResultSet set) throws SQLException {
+                return set.next() ? (long) set.getDouble("average") : 0;
+            }
+        };
+    }
+
+    public static Query<Integer> countNewPlayersTurnedRegular(long after, long before, Collection<ServerUUID> serverUUIDs, long playtimeThreshold) {
+        String selectActivityIndex = selectActivityIndexOfPlayersOnServer(before, playtimeThreshold, serverUUIDs);
+
+        String selectCount = SELECT + "COUNT(1) as count" +
+                FROM + '(' + selectActivityIndex + ") q2" +
+                WHERE + "q2." + UserInfoTable.REGISTERED + ">=?" +
+                AND + "q2." + UserInfoTable.REGISTERED + "<=?" +
+                AND + "q2.activity_index>=?";
+
+        return new QueryStatement<>(selectCount) {
+            @Override
+            public void prepare(PreparedStatement statement) throws SQLException {
+                statement.setLong(1, after);
+                statement.setLong(2, before);
+                statement.setDouble(3, ActivityIndex.REGULAR);
+            }
+
+            @Override
+            public Integer processResults(ResultSet set) throws SQLException {
+                return set.next() ? set.getInt("count") : 0;
+            }
+        };
+    }
+
+    /**
+     * @param start             Start of the tracking, those regular will be counted here.
+     * @param end               End of the tracking, those inactive will be counted here.
+     * @param serverUUIDs       UUIDs of the servers.
+     * @param playtimeThreshold Playtime threshold
+     * @return Query how many players went from regular to inactive in a span of time.
+     */
+    public static Query<Integer> countRegularPlayersTurnedInactive(long start, long end, Collection<ServerUUID> serverUUIDs, long playtimeThreshold) {
+        String selectActivityIndexStart = selectActivityIndexOfPlayersOnServer(start, playtimeThreshold, serverUUIDs);
+        String selectActivityIndexEnd = selectActivityIndexOfPlayersOnServer(end, playtimeThreshold, serverUUIDs);
+
+        String selectCount = SELECT + "COUNT(1) as count" +
+                FROM + '(' + selectActivityIndexStart + ") q2" +
+                INNER_JOIN + '(' + selectActivityIndexEnd + ") q4" +
+                " on q2." + SessionsTable.USER_ID + "=q4." + SessionsTable.USER_ID +
+                WHERE + "q2.activity_index>=?" +
+                AND + "q2.activity_index<?" +
+                AND + "q4.activity_index>=?" +
+                AND + "q4.activity_index<?";
+
+        return new QueryStatement<>(selectCount) {
+            @Override
+            public void prepare(PreparedStatement statement) throws SQLException {
+                statement.setDouble(1, ActivityIndex.REGULAR);
+                statement.setDouble(2, 5.1);
+                statement.setDouble(3, -0.1);
+                statement.setDouble(4, ActivityIndex.IRREGULAR);
+            }
+
+            @Override
+            public Integer processResults(ResultSet set) throws SQLException {
+                return set.next() ? set.getInt("count") : 0;
             }
         };
     }

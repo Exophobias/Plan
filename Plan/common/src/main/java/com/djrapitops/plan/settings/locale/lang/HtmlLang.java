@@ -79,6 +79,8 @@ public enum HtmlLang implements Lang {
     LABEL_NEW_PLAYERS("html.label.newPlayers", "New Players"),
     LABEL_NEW_PLAYERS_7_DAYS("html.label.newPlayers7days", "New Players (7 days)"),
     LABEL_REGULAR_PLAYERS("html.label.regularPlayers", "Regular Players"),
+    LABEL_NEW_TO_REGULAR("html.label.newToRegular", "New to Regular"),
+    LABEL_REGULAR_TO_INACTIVE("html.label.regularToInactive", "Regular to Inactive"),
     LABEL_TOTAL_PLAYERS("html.label.totalPlayers", "Total Players"),
     TITLE_NETWORK_AS_NUMBERS("html.label.networkAsNumbers", "Network as Numbers"),
     LABEL_PLAYERS_ONLINE("html.label.playersOnline", "Players Online"),
@@ -641,7 +643,28 @@ public enum HtmlLang implements Lang {
     FILTER_DATE_PRESET_TODAY("html.query.filter.preset.today", "Current day"),
     FILTER_DATE_PRESET_YESTERDAY("html.query.filter.preset.yesterday", "Yesterday"),
     FILTER_DATE_PRESET_CURRENT_YEAR("html.query.filter.preset.currentYear", "Current year"),
-    FILTER_DATE_PRESET_PREVIOUS_YEAR("html.query.filter.preset.previousYear", "Previous year");
+    FILTER_DATE_PRESET_PREVIOUS_YEAR("html.query.filter.preset.previousYear", "Previous year"),
+    TIMEFRAME_COLUMN("html.label.timeframe.column", "Column {{number}}"),
+    TIMEFRAME_CURRENT_MONTH_BY_WEEK("html.label.timeframe.currentMonthByWeek", "Current month, by week"),
+    TIMEFRAME_CUSTOM("html.label.timeframe.custom", "Custom"),
+    TIMEFRAME_INVALID_RANGE("html.label.timeframe.invalidRange", "Each column needs a start date on or before its end date"),
+    TIMEFRAME_LABEL("html.label.timeframe.label", "Timeframe"),
+    TIMEFRAME_LAST_60_DAYS("html.label.timeframe.last60Days", "Last 60 days, split"),
+    TIMEFRAME_LAST_14_DAYS("html.label.timeframe.last14Days", "Last 14 days, split"),
+    TIMEFRAME_LAST_48_HOURS("html.label.timeframe.last48Hours", "Last 48 hours, split"),
+    TIMEFRAME_LAST_6_HOURS("html.label.timeframe.last6Hours", "Last 6 hours, by hour"),
+    TIMEFRAME_LAST_6_MONTHS("html.label.timeframe.last6Months", "Last 6 months, by month"),
+    TIMEFRAME_LAST_7_DAYS("html.label.timeframe.last7Days", "Last 7 days, by day"),
+    TIMEFRAME_MONTH_BY_WEEKS("html.label.timeframe.monthByWeeks", "Last 30d with weeks"),
+    TIMEFRAME_MONTH_WEEK_DAY("html.label.timeframe.monthWeekDay", "Last 30d, 7d & 24h"),
+    TIMEFRAME_PREVIOUS_AND_CURRENT_MONTH("html.label.timeframe.previousAndCurrentMonth", "Previous and current month"),
+    TIMEFRAME_PREVIOUS_AND_CURRENT_WEEK("html.label.timeframe.previousAndCurrentWeek", "Previous and current week"),
+    TIMEFRAME_PREVIOUS_MONTH_BY_WEEK("html.label.timeframe.previousMonthByWeek", "Previous month, by week"),
+    TIMEFRAME_WEEK_COMPARISON("html.label.timeframe.weekComparison", "Week comparison"),
+    TIMEFRAME_PREVIOUS_AND_CURRENT_YEAR("html.label.timeframe.previousAndCurrentYear", "Previous and current year"),
+    TIMEFRAME_LAST_6_YEARS("html.label.timeframe.last6Years", "Last 6 years, by year"),
+    TIMEFRAME_ALL_MONTH_WEEK_DAY("html.label.timeframe.allMonthWeekDay", "All Time, Last 30d, 7d & 24h"),
+    ;
 
     private final String key;
     private final String defaultValue;

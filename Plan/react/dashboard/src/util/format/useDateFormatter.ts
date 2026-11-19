@@ -66,11 +66,20 @@ export const useDateFormatter = (
 
     const formatDate = useCallback(
         (date: any) => {
-            if (offset === undefined || !pattern) return date;
-            if (!isNumber(date)) return date;
-            if (date === 0) return '-';
+            const numericDate =
+                typeof date === 'string' &&
+                date.trim() !== '' &&
+                !isNaN(Number(date))
+                    ? Number(date)
+                    : date;
+
+            if (offset === undefined || offset === null || !pattern) {
+                return numericDate;
+            }
+            if (!isNumber(numericDate)) return numericDate;
+            if (numericDate === 0) return '-';
             const dayMs = 24 * 60 * 60 * 1000;
-            const timestamp = date - offset;
+            const timestamp = numericDate - offset;
             const now = Date.now() - offset;
             const fromStartOfToday = now % dayMs;
             const today = now - fromStartOfToday;
@@ -78,7 +87,7 @@ export const useDateFormatter = (
             const tomorrow = today + dayMs;
             const fiveDaysAgo = today - dayMs * 5;
 
-            let format = pattern;
+            let format = pattern || 'MMM d YYYY, HH:mm';
             if (recentDays) {
                 if (timestamp >= today && timestamp < tomorrow) {
                     format = format.replace(

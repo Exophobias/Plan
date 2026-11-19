@@ -23,6 +23,7 @@ import com.djrapitops.plan.gathering.domain.FinishedSession;
 import com.djrapitops.plan.storage.database.DatabaseTestPreparer;
 import com.djrapitops.plan.storage.database.queries.analysis.ActivityIndexQueries;
 import com.djrapitops.plan.storage.database.queries.analysis.MultiServerActivityIndexQueries;
+import com.djrapitops.plan.storage.database.queries.analysis.NetworkActivityIndexQueries;
 import com.djrapitops.plan.storage.database.queries.objects.SessionQueries;
 import com.djrapitops.plan.storage.database.queries.objects.playertable.NetworkTablePlayersQuery;
 import com.djrapitops.plan.storage.database.queries.objects.playertable.ServerTablePlayersQuery;
@@ -254,7 +255,7 @@ public interface ActivityIndexQueriesTest extends DatabaseTestPreparer {
         assertNotNull(result);
     }
 
-    @RepeatedTest(5)
+    @RepeatedTest(3)
     default void countRegularPlayers() {
         storeSessions(_ -> true);
         long playtimeThreshold = TimeUnit.MILLISECONDS.toMillis(1L);
@@ -271,6 +272,105 @@ public interface ActivityIndexQueriesTest extends DatabaseTestPreparer {
         long playtimeThreshold = System.currentTimeMillis(); // Threshold is so high it's impossible to be regular
         Integer expected = 0;
         Integer result = db().query(ActivityIndexQueries.fetchRegularPlayerCount(System.currentTimeMillis(), serverUUID(), playtimeThreshold));
+        assertEquals(expected, result);
+    }
+
+    @RepeatedTest(value = 3, name = "Multi-server averagePlaytimePerRegularPlayer matches {currentRepetition}/{totalRepetitions}")
+    default void multiServerAveragePlaytimePerRegularPlayerMatches() {
+        storeSessions(_ -> true);
+
+        long date = System.currentTimeMillis();
+        long after = date - TimeUnit.DAYS.toMillis(7L);
+        long playtimeThreshold = TimeUnit.HOURS.toMillis(5L);
+
+        Long expected = db().query(ActivityIndexQueries.averagePlaytimePerRegularPlayer(after, date, serverUUID(), playtimeThreshold));
+        Long result = db().query(MultiServerActivityIndexQueries.averagePlaytimePerRegularPlayer(after, date, List.of(serverUUID()), playtimeThreshold));
+        assertEquals(expected, result);
+    }
+
+    @RepeatedTest(value = 3, name = "Multi-server averageAfkPerRegularPlayer matches {currentRepetition}/{totalRepetitions}")
+    default void multiServerAverageAfkPerRegularPlayerMatches() {
+        storeSessions(_ -> true);
+
+        long date = System.currentTimeMillis();
+        long after = date - TimeUnit.DAYS.toMillis(7L);
+        long playtimeThreshold = TimeUnit.HOURS.toMillis(5L);
+
+        Long expected = db().query(ActivityIndexQueries.averageAFKPerRegularPlayer(after, date, serverUUID(), playtimeThreshold));
+        Long result = db().query(MultiServerActivityIndexQueries.averageAfkPerRegularPlayer(after, date, List.of(serverUUID()), playtimeThreshold));
+        assertEquals(expected, result);
+    }
+
+    @RepeatedTest(value = 3, name = "Multi-server averageSessionLengthPerRegularPlayer matches {currentRepetition}/{totalRepetitions}")
+    default void multiServerAverageSessionLengthPerRegularPlayerMatches() {
+        storeSessions(_ -> true);
+
+        long date = System.currentTimeMillis();
+        long after = date - TimeUnit.DAYS.toMillis(7L);
+        long playtimeThreshold = TimeUnit.HOURS.toMillis(5L);
+
+        Long expected = db().query(ActivityIndexQueries.averageSessionLengthPerRegularPlayer(after, date, serverUUID(), playtimeThreshold));
+        Long result = db().query(MultiServerActivityIndexQueries.averageSessionLengthPerRegularPlayer(after, date, List.of(serverUUID()), playtimeThreshold));
+        assertEquals(expected, result);
+    }
+
+    @RepeatedTest(value = 3, name = "Multi-server countNewPlayersTurnedRegular matches {currentRepetition}/{totalRepetitions}")
+    default void multiServerCountNewPlayersTurnedRegularMatches() {
+        storeSessions(_ -> true);
+
+        long date = System.currentTimeMillis();
+        long after = date - TimeUnit.DAYS.toMillis(30L);
+        long playtimeThreshold = TimeUnit.HOURS.toMillis(5L);
+
+        Integer expected = db().query(ActivityIndexQueries.countNewPlayersTurnedRegular(after, date, serverUUID(), playtimeThreshold));
+        Integer result = db().query(MultiServerActivityIndexQueries.countNewPlayersTurnedRegular(after, date, List.of(serverUUID()), playtimeThreshold));
+        assertEquals(expected, result, () -> "with total playtime of " + db().query(SessionQueries.fetchAllSessions())
+                .stream()
+                .filter(session -> session.end() > after)
+                .mapToLong(FinishedSession::getLength)
+                .sum() + " compared to threshold " + playtimeThreshold);
+    }
+
+    @RepeatedTest(value = 3, name = "Multi-server countNewPlayersTurnedRegular matches for network {currentRepetition}/{totalRepetitions}")
+    default void multiServerCountNewPlayersTurnedRegularNetworkMatches() {
+        storeSessions(_ -> true);
+
+        long date = System.currentTimeMillis();
+        long after = date - TimeUnit.DAYS.toMillis(30L);
+        long playtimeThreshold = TimeUnit.HOURS.toMillis(5L);
+
+        Integer expected = db().query(NetworkActivityIndexQueries.countNewPlayersTurnedRegular(after, date, playtimeThreshold));
+        Integer result = db().query(MultiServerActivityIndexQueries.countNewPlayersTurnedRegular(after, date, List.of(), playtimeThreshold));
+        assertEquals(expected, result, () -> "with total playtime of " + db().query(SessionQueries.fetchAllSessions())
+                .stream()
+                .filter(session -> session.end() > after)
+                .mapToLong(FinishedSession::getLength)
+                .sum() + " compared to threshold " + playtimeThreshold);
+    }
+
+    @RepeatedTest(value = 3, name = "Multi-server countRegularPlayersTurnedInactive matches {currentRepetition}/{totalRepetitions}")
+    default void multiServerCountRegularPlayersTurnedInactiveMatches() {
+        storeSessions(_ -> true);
+
+        long date = System.currentTimeMillis();
+        long after = date - TimeUnit.DAYS.toMillis(30L);
+        long playtimeThreshold = TimeUnit.HOURS.toMillis(5L);
+
+        Integer expected = db().query(ActivityIndexQueries.countRegularPlayersTurnedInactive(after, date, serverUUID(), playtimeThreshold));
+        Integer result = db().query(MultiServerActivityIndexQueries.countRegularPlayersTurnedInactive(after, date, List.of(serverUUID()), playtimeThreshold));
+        assertEquals(expected, result);
+    }
+
+    @RepeatedTest(value = 3, name = "Multi-server countRegularPlayersTurnedInactive matches network {currentRepetition}/{totalRepetitions}")
+    default void multiServerCountRegularPlayersTurnedInactiveNetworkMatches() {
+        storeSessions(_ -> true);
+
+        long date = System.currentTimeMillis();
+        long after = date - TimeUnit.DAYS.toMillis(30L);
+        long playtimeThreshold = TimeUnit.HOURS.toMillis(5L);
+
+        Integer expected = db().query(NetworkActivityIndexQueries.countRegularPlayersTurnedInactive(after, date, playtimeThreshold));
+        Integer result = db().query(MultiServerActivityIndexQueries.countRegularPlayersTurnedInactive(after, date, List.of(), playtimeThreshold));
         assertEquals(expected, result);
     }
 }

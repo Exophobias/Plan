@@ -23,6 +23,7 @@ import com.djrapitops.plan.storage.database.transactions.Transaction;
 import com.djrapitops.plan.storage.database.transactions.commands.RemoveEverythingTransaction;
 import com.djrapitops.plan.storage.database.transactions.init.CreateTablesTransaction;
 import com.djrapitops.plan.storage.database.transactions.patches.Patch;
+import com.djrapitops.plan.storage.database.transactions.patches.RegistrationTableUsernameUniqueConstraintPatch;
 import com.google.common.util.concurrent.MoreExecutors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +35,11 @@ import utilities.TestConstants;
 import utilities.mocks.PluginMockComponent;
 
 import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Test for the patching of Plan 4.5.2 SQLite DB into the newest schema.
@@ -134,4 +140,44 @@ class DBPatchSQLiteRegressionTest extends DBPatchRegressionTest {
         }
         assertPatchesWereNotApplied(patches);
     }
+    @Test
+    void registrationPatchRemovesOnlyUsernameUniquenessAndPreservesRows() {
+        underTest.executeTransaction(new Transaction() {
+            @Override
+            protected void performOperations() {
+                execute("DROP TABLE plan_incomplete_registration");
+                execute("CREATE TABLE plan_incomplete_registration (id INTEGER PRIMARY KEY, "
+                        + "username VARCHAR(100) NOT NULL UNIQUE, salted_password_hash VARCHAR(100) NOT NULL, "
+                        + "code VARCHAR(12) NOT NULL UNIQUE, expiry_time BIGINT NOT NULL)");
+                execute("INSERT INTO plan_incomplete_registration VALUES (7,'Alice','hash-a','code-a',123),"
+                        + "(9,'Bob','hash-b','code-b',456)");
+            }
+        }).join();
+        var expectedRows = underTest.queryList("SELECT * FROM plan_incomplete_registration ORDER BY id",
+                row -> List.of(row.getInt("id"), row.getString("username"), row.getString("salted_password_hash"),
+                        row.getString("code"), row.getLong("expiry_time")));
+
+        Patch first = new RegistrationTableUsernameUniqueConstraintPatch();
+        underTest.executeTransaction(first).join();
+        assertTrue(first.wasApplied());
+        assertEquals(expectedRows, underTest.queryList("SELECT * FROM plan_incomplete_registration ORDER BY id",
+                row -> List.of(row.getInt("id"), row.getString("username"), row.getString("salted_password_hash"),
+                        row.getString("code"), row.getLong("expiry_time"))));
+        assertEquals(List.of("code"), underTest.queryList(
+                "SELECT columns.name FROM pragma_index_list('plan_incomplete_registration') AS indexes, "
+                        + "pragma_index_info(indexes.name) AS columns WHERE indexes.\"unique\"=1",
+                row -> row.getString(1)));
+        underTest.executeTransaction(new Transaction() {
+            @Override
+            protected void performOperations() {
+                execute("INSERT INTO plan_incomplete_registration VALUES (10,'Alice','hash-c','code-c',789)");
+            }
+        }).join();
+        Patch repeated = new RegistrationTableUsernameUniqueConstraintPatch();
+        underTest.executeTransaction(repeated).join();
+        assertFalse(repeated.wasApplied());
+        assertEquals(List.of(7, 9, 10), underTest.queryList(
+                "SELECT id FROM plan_incomplete_registration ORDER BY id", row -> row.getInt(1)));
+    }
+
 }

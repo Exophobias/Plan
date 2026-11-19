@@ -135,12 +135,6 @@ public final class ExtensionExtractor {
         }
     }
 
-    private void validateMethodAnnotationPropertyRegex(String property, String name, String pattern, String explanation, Method method) {
-        if (!property.matches(pattern)) {
-            warnings.add(extensionName + "." + method.getName() + " '" + name + "', given '" + property + "' did not match regex '" + pattern + "' (" + explanation + ").");
-        }
-    }
-
     private void validateMethodArguments(Method method, boolean parameterIsRequired, Class... parameterOptions) {
         Class<?>[] parameterTypes = method.getParameterTypes();
 

@@ -16,17 +16,18 @@
  */
 package com.djrapitops.plan.delivery.rendering.json;
 
-import com.djrapitops.plan.delivery.formatting.Formatter;
-import com.djrapitops.plan.delivery.formatting.Formatters;
 import com.djrapitops.plan.identification.ServerUUID;
 import com.djrapitops.plan.settings.config.PlanConfig;
 import com.djrapitops.plan.settings.config.paths.TimeSettings;
+import com.djrapitops.plan.settings.locale.Locale;
+import com.djrapitops.plan.settings.locale.lang.PluginLang;
 import com.djrapitops.plan.storage.database.DBSystem;
 import com.djrapitops.plan.storage.database.Database;
 import com.djrapitops.plan.storage.database.queries.analysis.ActivityIndexQueries;
 import com.djrapitops.plan.storage.database.queries.analysis.PlayerCountQueries;
 import com.djrapitops.plan.storage.database.queries.objects.SessionQueries;
 import com.djrapitops.plan.utilities.analysis.Percentage;
+import net.playeranalytics.plugin.server.PluginLogger;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -44,22 +45,26 @@ public class PlayerBaseOverviewJSONCreator implements ServerTabJSONCreator<Map<S
 
     private final PlanConfig config;
     private final DBSystem dbSystem;
-
-    private final Formatter<Double> percentage;
+    private final Locale locale;
+    private final PluginLogger logger;
 
     @Inject
     public PlayerBaseOverviewJSONCreator(
             PlanConfig config,
             DBSystem dbSystem,
-            Formatters formatters
+            Locale locale,
+            PluginLogger logger
     ) {
         this.config = config;
         this.dbSystem = dbSystem;
-
-        percentage = formatters.percentage();
+        this.locale = locale;
+        this.logger = logger;
     }
 
+    @Deprecated(since = "14-11-2026 / 5.9 build 3850")
     public Map<String, Object> createJSONAsMap(ServerUUID serverUUID) {
+        logger.warn(locale.getString(PluginLang.DEPRECATED_ENDPOINT_CALL, "/v1/playerbaseOverview", "/v1/datapoint"));
+
         Map<String, Object> serverOverview = new HashMap<>();
         serverOverview.put("trends", createTrendsMap(serverUUID));
         serverOverview.put("insights", createInsightsMap(serverUUID));
@@ -97,9 +102,9 @@ public class PlayerBaseOverviewJSONCreator implements ServerTabJSONCreator<Map<S
         Long avgAfkAfter = db.query(SessionQueries.averageAfkPerPlayer(monthAgo, now, serverUUID));
         double afkPercentageBefore = Percentage.calculate(avgAfkBefore, avgPlaytimeBefore);
         double afkPercentageAfter = Percentage.calculate(avgAfkAfter, avgPlaytimeAfter);
-        trends.put("afkThen", percentage.apply(afkPercentageBefore));
-        trends.put("afkNow", percentage.apply(afkPercentageAfter));
-        trends.put("afkTrend", new Trend(afkPercentageBefore, afkPercentageAfter, Trend.REVERSED, percentage));
+        trends.put("afkThen", afkPercentageBefore);
+        trends.put("afkNow", afkPercentageAfter);
+        trends.put("afkTrend", new Trend(afkPercentageBefore, afkPercentageAfter, Trend.REVERSED));
 
         Long avgRegularPlaytimeBefore = db.query(ActivityIndexQueries.averagePlaytimePerRegularPlayer(twoMonthsAgo, monthAgo, serverUUID, playThreshold));
         Long avgRegularPlaytimeAfter = db.query(ActivityIndexQueries.averagePlaytimePerRegularPlayer(monthAgo, now, serverUUID, playThreshold));
@@ -117,9 +122,9 @@ public class PlayerBaseOverviewJSONCreator implements ServerTabJSONCreator<Map<S
         Long avgRegularAfkAfter = db.query(ActivityIndexQueries.averageAFKPerRegularPlayer(monthAgo, now, serverUUID, playThreshold));
         double afkRegularPercentageBefore = Percentage.calculate(avgRegularAfkBefore, avgRegularPlaytimeBefore);
         double afkRegularPercentageAfter = Percentage.calculate(avgRegularAfkAfter, avgRegularPlaytimeAfter);
-        trends.put("regularAfkAvgThen", percentage.apply(afkRegularPercentageBefore));
-        trends.put("regularAfkAvgNow", percentage.apply(afkRegularPercentageAfter));
-        trends.put("regularAfkAvgTrend", new Trend(afkRegularPercentageBefore, afkRegularPercentageAfter, Trend.REVERSED, percentage));
+        trends.put("regularAfkAvgThen", afkRegularPercentageBefore);
+        trends.put("regularAfkAvgNow", afkRegularPercentageAfter);
+        trends.put("regularAfkAvgTrend", new Trend(afkRegularPercentageBefore, afkRegularPercentageAfter, Trend.REVERSED));
 
         return trends;
     }

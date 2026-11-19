@@ -30,6 +30,9 @@ import utilities.TestConstants;
 import utilities.TestPluginLogger;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+import static org.mockito.ArgumentMatchers.any;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -45,6 +48,7 @@ class ActiveCookieStoreTest {
         DBSystem dbSystem = Mockito.mock(DBSystem.class);
         Database db = Mockito.mock(Database.class);
         when(dbSystem.getDatabase()).thenReturn(db);
+        when(db.executeTransaction(any())).thenReturn(CompletableFuture.completedFuture(null));
 
         underTest = new ActiveCookieStore(
                 Mockito.mock(ActiveCookieExpiryCleanupTask.class),
@@ -62,7 +66,7 @@ class ActiveCookieStoreTest {
 
     @Test
     void cookiesAreStored() {
-        String cookie = underTest.generateNewCookie(user, TestConstants.IPV4_ADDRESS);
+        String cookie = underTest.generateNewCookie(user, TestConstants.IPV4_ADDRESS).join();
         User matchingUser = underTest.findCookie(cookie).map(CookieMetadata::getUser).orElseThrow(AssertionError::new);
 
         assertEquals(user, matchingUser);
@@ -70,7 +74,7 @@ class ActiveCookieStoreTest {
 
     @Test
     void cookiesAreRemoved() {
-        String cookie = underTest.generateNewCookie(user, TestConstants.IPV4_ADDRESS);
+        String cookie = underTest.generateNewCookie(user, TestConstants.IPV4_ADDRESS).join();
 
         underTest.removeCookie(cookie);
         assertFalse(underTest.findCookie(cookie).isPresent());
@@ -78,9 +82,16 @@ class ActiveCookieStoreTest {
 
     @Test
     void usersCookiesAreRemoved() {
-        String cookie = underTest.generateNewCookie(user, TestConstants.IPV4_ADDRESS);
+        String cookie = underTest.generateNewCookie(user, TestConstants.IPV4_ADDRESS).join();
 
-        ActiveCookieStore.removeUserCookie(user.getUsername());
+        underTest.removeUserCookie(user.getUsername());
+        assertFalse(underTest.findCookie(cookie).isPresent());
+    }
+
+    @Test
+    void disablingClearsActiveAuthentication() {
+        String cookie = underTest.generateNewCookie(user, TestConstants.IPV4_ADDRESS).join();
+        underTest.disable();
         assertFalse(underTest.findCookie(cookie).isPresent());
     }
 

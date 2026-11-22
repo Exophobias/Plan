@@ -18,6 +18,7 @@ package com.djrapitops.plan.delivery.webserver;
 
 import com.djrapitops.plan.PlanSystem;
 import com.djrapitops.plan.delivery.web.resolver.request.Request;
+import com.djrapitops.plan.delivery.webserver.http.JettyWebserver;
 import com.djrapitops.plan.delivery.webserver.resolver.StaticResourceResolver;
 import com.djrapitops.plan.settings.config.PlanConfig;
 import com.djrapitops.plan.settings.config.paths.WebserverSettings;
@@ -63,10 +64,16 @@ class ProxyModeHttpsTest {
         PlanConfig config = system.getConfigSystem().getConfig();
 
         config.set(WebserverSettings.CERTIFICATE_PATH, "proxy");
-
+        config.set(WebserverSettings.IP_USE_X_FORWARDED_FOR, true);
         config.set(WebserverSettings.PORT, TEST_PORT_NUMBER);
 
-        system.enable();
+        boolean previousRateLimiting = JettyWebserver.isEnableRateLimiting();
+        JettyWebserver.setEnableRateLimiting(true);
+        try {
+            system.enable();
+        } finally {
+            JettyWebserver.setEnableRateLimiting(previousRateLimiting);
+        }
     }
 
     @AfterAll
@@ -80,6 +87,18 @@ class ProxyModeHttpsTest {
     @DisplayName("Webserver with 'proxy' keystore path assumes proxy server is handling https")
     void proxyModeAddressIsHttps() {
         assertEquals("https", system.getWebServerSystem().getWebServer().getProtocol());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"192.0.2.10", "2001:db8::10", "192.0.2.10, 198.51.100.20"})
+    void forwardedClientCanReachRateLimitedServer(String forwardedFor) throws Exception {
+        HttpURLConnection connection = connect("/v1/version");
+        try {
+            connection.setRequestProperty("X-Forwarded-For", forwardedFor);
+            assertEquals(200, connection.getResponseCode());
+        } finally {
+            connection.disconnect();
+        }
     }
 
     @ParameterizedTest(name = "Bundled {0}.{1} is available before login")

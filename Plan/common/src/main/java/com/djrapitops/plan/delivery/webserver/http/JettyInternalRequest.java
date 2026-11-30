@@ -99,7 +99,7 @@ public class JettyInternalRequest implements InternalRequest {
         if (!"GET".equals(getMethod())) return CompletableFuture.completedFuture(Optional.of(reject(405)));
         String length = getHeader(HttpHeader.CONTENT_LENGTH);
         if (getHeader(HttpHeader.TRANSFER_ENCODING) != null || request.getLength() > 0
-                || (length != null && !"0".equals(length))) {
+                || length != null && !"0".equals(length)) {
             return CompletableFuture.completedFuture(Optional.of(reject(413)));
         }
         // HTTP/2 may omit Content-Length while sending DATA. Wait for EOF with a zero-byte
@@ -117,7 +117,7 @@ public class JettyInternalRequest implements InternalRequest {
 
     private static boolean protectedPath(String path) {
         return path != null && (path.startsWith("/auth/forum")
-                || path.equals("/patriam-bridge/player-insights")
+                || "/patriam-bridge/player-insights".equals(path)
                 || path.startsWith("/patriam-bridge/player-insights/"));
     }
 

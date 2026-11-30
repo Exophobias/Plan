@@ -1,3 +1,19 @@
+/*
+ *  This file is part of Player Analytics (Plan).
+ *
+ *  Plan is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU Lesser General Public License v3 as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Plan is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public License
+ *  along with Plan. If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.djrapitops.plan.referrals;
 
 import com.google.gson.Gson;
@@ -45,11 +61,14 @@ public final class ReferralJournal {
                 && Set.of("pending", "delivered").contains(a.status), "Invalid award status");
         require(a.amountMinor >= 0 && a.amountMinor <= 1000000000000L
                 && ("credit".equals(a.kind) ? a.currency != null && a.currency.matches("[A-Z]{3}") : a.currency == null), "Invalid award amount");
-        require(a.createdAt > 0 && a.createdAt <= asOf && a.deliveredAt >= 0 && a.deliveredAt <= asOf
+        require(validDelivery(a, asOf), "Invalid delivery");
+    }
+    private static boolean validDelivery(Award a, long asOf) {
+        return a.createdAt > 0 && a.createdAt <= asOf && a.deliveredAt >= 0 && a.deliveredAt <= asOf
                 && a.issuedAt >= 0 && a.issuedAt <= asOf && (a.issuedAt == 0 || "credit".equals(a.kind)
                 && a.deliveredAt > 0 && a.issuedAt >= a.createdAt && a.issuedAt <= a.deliveredAt)
                 && (a.deliveredAt == 0 || a.deliveredAt >= a.createdAt)
-                && ("delivered".equals(a.status) == (a.deliveredAt > 0)), "Invalid delivery");
+                && "delivered".equals(a.status) == (a.deliveredAt > 0);
     }
     static void require(boolean condition, String message) { if (!condition) throw new IllegalArgumentException(message); }
 
@@ -83,34 +102,50 @@ public final class ReferralJournal {
                     else awards.put(existing.award.awardId,existing.award);
                 }
             }
+            validateUpdates(claims, awards, erasedClaims);
+            persistEvents(erasedClaims);
+            long oldWatermark = one("SELECT source_as_of FROM " + ReferralTables.FEED + " WHERE server_uuid=?", r -> r.getLong(1), 0L, server);
+            long sourceThrough = batch.hasMore ? oldWatermark : Math.max(oldWatermark, batch.sourceAsOf);
+            if (previous.streamId == null) sql("INSERT INTO " + ReferralTables.FEED + " (server_uuid,stream_id,cursor_value,source_as_of,capture_started,received_at) VALUES (?,?,?,?,?,?)", server, batch.streamId, batch.throughInclusive, sourceThrough, batch.captureStartedAt, received);
+            else sql("UPDATE " + ReferralTables.FEED + " SET cursor_value=?,source_as_of=?,received_at=? WHERE server_uuid=?", batch.throughInclusive, sourceThrough, received, server);
+        }
+        private void validateUpdates(Map<String, Claim> claims, Map<String, Award> awards, Set<String> erasedClaims) {
             Map<UUID,String> newcomerClaims = new HashMap<>();
             for (Event event : batch.events) {
                 if (event.claim != null) {
                     Claim c = event.claim, old = claims.get(c.claimId);
                     if (erasedClaims.contains(c.claimId)) continue;
-                    String used = newcomerClaims.computeIfAbsent(c.newcomerUUID, player -> one("SELECT entity_key FROM " + ReferralTables.LATEST
-                            + " WHERE server_uuid=? AND newcomer_uuid=?", r -> r.getString(1), "c:" + c.claimId, server, player.toString()));
-                    require(used.equals("c:" + c.claimId), "Newcomer already belongs to a different claim");
-                    require(old == null || old.newcomerUUID.equals(c.newcomerUUID) && old.requestedAt == c.requestedAt
-                            && old.initialAttributionKnown == c.initialAttributionKnown && old.legacy == c.legacy
-                            && (old.acceptedAt == 0 || old.acceptedAt == c.acceptedAt)
-                            && (old.qualifiedAt == 0 || old.qualifiedAt == c.qualifiedAt)
-                            && (!Set.of("successful","rejected","expired").contains(old.status) || old.status.equals(c.status))
-                            && (!old.attributionCorrected || c.attributionCorrected),
-                            "Immutable claim identity changed");
+                    validateClaimUpdate(c, old, newcomerClaims);
                     claims.put(c.claimId, c);
                 } else {
                     Award a = event.award, old = awards.get(a.awardId);
                     if (erasedClaims.contains(a.claimId)) continue;
                     require(claims.containsKey(a.claimId), "Award has no preceding claim");
-                    require(old == null || old.claimId.equals(a.claimId) && old.kind.equals(a.kind)
-                            && Objects.equals(old.currency, a.currency) && old.amountMinor == a.amountMinor
-                            && old.createdAt == a.createdAt && (old.deliveredAt == 0 || old.deliveredAt == a.deliveredAt)
-                            && (old.issuedAt == 0 || old.issuedAt == a.issuedAt),
-                            "Immutable award changed");
+                    validateAwardUpdate(a, old);
                     awards.put(a.awardId, a);
                 }
             }
+        }
+        private void validateClaimUpdate(Claim c, Claim old, Map<UUID, String> newcomerClaims) {
+            String used = newcomerClaims.computeIfAbsent(c.newcomerUUID, player -> one("SELECT entity_key FROM " + ReferralTables.LATEST
+                    + " WHERE server_uuid=? AND newcomer_uuid=?", r -> r.getString(1), "c:" + c.claimId, server, player.toString()));
+            require(("c:" + c.claimId).equals(Objects.requireNonNull(used)), "Newcomer already belongs to a different claim");
+            require(old == null || old.newcomerUUID.equals(c.newcomerUUID) && old.requestedAt == c.requestedAt
+                    && old.initialAttributionKnown == c.initialAttributionKnown && old.legacy == c.legacy
+                    && (old.acceptedAt == 0 || old.acceptedAt == c.acceptedAt)
+                    && (old.qualifiedAt == 0 || old.qualifiedAt == c.qualifiedAt)
+                    && (!Set.of("successful","rejected","expired").contains(old.status) || old.status.equals(c.status))
+                    && (!old.attributionCorrected || c.attributionCorrected),
+                    "Immutable claim identity changed");
+        }
+        private void validateAwardUpdate(Award a, Award old) {
+            require(old == null || old.claimId.equals(a.claimId) && old.kind.equals(a.kind)
+                    && Objects.equals(old.currency, a.currency) && old.amountMinor == a.amountMinor
+                    && old.createdAt == a.createdAt && (old.deliveredAt == 0 || old.deliveredAt == a.deliveredAt)
+                    && (old.issuedAt == 0 || old.issuedAt == a.issuedAt),
+                    "Immutable award changed");
+        }
+        private void persistEvents(Set<String> erasedClaims) {
             for (String erased : erasedClaims) if (!deleted("claim:" + erased)) sql("INSERT INTO " + ReferralTables.DELETED + " (uuid) VALUES (?)", "claim:" + erased);
             for (Event event : batch.events) {
                 String claimId = event.claim != null ? event.claim.claimId : event.award.claimId;
@@ -122,10 +157,6 @@ public final class ReferralJournal {
                         server,key,event.claim != null ? event.claim.newcomerUUID.toString() : null,json);
                 else sql("UPDATE " + ReferralTables.LATEST + " SET record_json=? WHERE server_uuid=? AND entity_key=?",json,server,key);
             }
-            long oldWatermark = one("SELECT source_as_of FROM " + ReferralTables.FEED + " WHERE server_uuid=?", r -> r.getLong(1), 0L, server);
-            long sourceThrough = batch.hasMore ? oldWatermark : Math.max(oldWatermark, batch.sourceAsOf);
-            if (previous.streamId == null) sql("INSERT INTO " + ReferralTables.FEED + " (server_uuid,stream_id,cursor_value,source_as_of,capture_started,received_at) VALUES (?,?,?,?,?,?)", server, batch.streamId, batch.throughInclusive, sourceThrough, batch.captureStartedAt, received);
-            else sql("UPDATE " + ReferralTables.FEED + " SET cursor_value=?,source_as_of=?,received_at=? WHERE server_uuid=?", batch.throughInclusive, sourceThrough, received, server);
         }
         private Event latest(String key) {
             Event existing = one("SELECT record_json FROM " + ReferralTables.LATEST + " WHERE server_uuid=? AND entity_key=?", r -> JSON.fromJson(r.getString(1),Event.class),null,server,key);

@@ -1,3 +1,19 @@
+/*
+ *  This file is part of Player Analytics (Plan).
+ *
+ *  Plan is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU Lesser General Public License v3 as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Plan is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public License
+ *  along with Plan. If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.djrapitops.plan.referrals;
 
 import com.djrapitops.plan.storage.database.Database;
@@ -76,9 +92,7 @@ public final class ReferralReport {
             List<Span> invalid = playerSessions.stream().filter(s -> !s.valid).map(s -> new Span(s.start, s.end)).collect(Collectors.toList());
             players.add(new Player(member, claim, group, intervals, invalid, covered, now));
         }
-        String status = failed || started == 0 || feed.through == 0 ? "unavailable"
-                : now - flushed > 300000 || now - feed.received > 600000 || now - feed.through > 600000 ? "stale"
-                : players.stream().anyMatch(p -> p.complete(7, 14)) ? "ready" : "collecting";
+        String status = coverageStatus(failed, started, feed, now, flushed, players);
         Map<String,Object> summary = map("players", players.size());
         for (String group : GROUPS) summary.put(group, players.stream().filter(p -> p.matches(group)).count());
         summary.put("late_referral_is_subset", true);
@@ -121,6 +135,11 @@ public final class ReferralReport {
                         "return_minimum_minutes", 5, "activity_flushed_at", flushed),
                 "summary", summary, "comparison", comparisons(players), "cohorts", cohorts, "funnel", funnel,
                 "credit", credit, "raffle", map("granted_entries", sumAwards(raffle, false, null), "delivered_entries", sumAwards(raffle, true, null)));
+    }
+    private static String coverageStatus(boolean failed, long started, Feed feed, long now, long flushed, List<Player> players) {
+        return failed || started == 0 || feed.through == 0 ? "unavailable"
+                : now - flushed > 300000 || now - feed.received > 600000 || now - feed.through > 600000 ? "stale"
+                : players.stream().anyMatch(p -> p.complete(7, 14)) ? "ready" : "collecting";
     }
     static String attribution(Member member, Claim claim, Feed feed, long now) {
         if (member.joined <= 0 || member.joined + DAY > now || feed.through < member.joined + DAY

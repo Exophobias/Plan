@@ -1,3 +1,19 @@
+/*
+ *  This file is part of Player Analytics (Plan).
+ *
+ *  Plan is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU Lesser General Public License v3 as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Plan is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public License
+ *  along with Plan. If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.djrapitops.plan.community;
 
 import com.djrapitops.plan.storage.database.Database;
@@ -59,7 +75,9 @@ public final class CommunityReport {
     }
 
     private static List<Span> decode(String json, long[] bytes) {
-        if (json == null || (bytes[0] += 2L * json.length()) > 32L * 1024 * 1024)
+        if (json == null) throw new IllegalStateException("Activity snapshot exceeds bounded capacity");
+        bytes[0] += 2L * json.length();
+        if (bytes[0] > 32L * 1024 * 1024)
             throw new IllegalStateException("Activity snapshot exceeds bounded capacity");
         Span[] spans = JSON.fromJson(json, Span[].class);
         if (spans == null || spans.length > 16_384) throw new IllegalStateException("Invalid recorded activity");
@@ -78,6 +96,29 @@ public final class CommunityReport {
         Map<String, Object> summary = map("participants", null, "newcomers", null, "active_hours", null, "peak_online", null);
         List<Map<String, Object>> omissions = new ArrayList<>();
         Map<String, List<Span>> activity = activity(data.sessions);
+        populateSummary(summary, omissions, activity, data, from, until, usable);
+
+        List<Map<String, Object>> daily = daily(start, end, complete, summary, activity, from, requestedEnd, omissions);
+
+        List<Map<String, Object>> busyCells = complete && ChronoUnit.DAYS.between(start, end) >= 7
+                && summary.get("participants") != null ? CommunityBusyTimes.calculate(activity, from, requestedEnd) : List.of();
+        if (busyCells.isEmpty())
+            omit(omissions, "busy_times", "A complete period of at least seven days and safely publishable hourly groups is required");
+        else if (busyCells.stream().anyMatch(cell -> cell.get("average_active_players") == null))
+            omit(omissions, "busy_times", "Some hourly cells are withheld because observations are absent, small or concentrated");
+
+        Map<String, Object> retention = retention(data, activity, coverage, from, requestedEnd, now, observedThrough, omissions);
+        boolean ready = summary.values().stream().anyMatch(Objects::nonNull) || retention.get("rate") != null;
+        return map("schema_version", 2, "status", ready ? "ready" : usable ? "empty" : "unavailable",
+                "period", map("start_date", start.toString(), "end_date", end.toString(), "timezone", CommunityCalendar.TIMEZONE,
+                        "recorded_from", Math.max(0, from), "as_of", Math.max(0, until), "complete", complete),
+                "summary", summary, "daily", daily,
+                "busy_times", map("metric", "average_active_players", "cells", busyCells),
+                "retention", retention, "omissions", omissions);
+    }
+
+    private static void populateSummary(Map<String, Object> summary, List<Map<String, Object>> omissions,
+                                        Map<String, List<Span>> activity, Dataset data, long from, long until, boolean usable) {
         if (usable) {
             Map<String, Long> totals = totals(activity, from, until);
             Set<String> participants = qualifying(totals);
@@ -94,7 +135,11 @@ public final class CommunityReport {
                 summary.put("peak_online", peak(data.sessions, from, until));
             } else omit(omissions, "overview", "Fewer than ten qualifying participants in the selected period");
         } else omit(omissions, "overview", "The selected period has gaps or precedes activity recording");
+    }
 
+    private static List<Map<String, Object>> daily(LocalDate start, LocalDate end, boolean complete,
+                                                  Map<String, Object> summary, Map<String, List<Span>> activity,
+                                                  long from, long requestedEnd, List<Map<String, Object>> omissions) {
         List<Map<String, Object>> daily = new ArrayList<>();
         boolean dailySafe = complete && ChronoUnit.DAYS.between(start, end) >= 2
                 && summary.get("participants") != null;
@@ -112,14 +157,12 @@ public final class CommunityReport {
             daily.clear();
             omit(omissions, "activity_chart", "A complete multi-day period with publishable daily groups is required");
         }
+        return daily;
+    }
 
-        List<Map<String, Object>> busyCells = complete && ChronoUnit.DAYS.between(start, end) >= 7
-                && summary.get("participants") != null ? CommunityBusyTimes.calculate(activity, from, requestedEnd) : List.of();
-        if (busyCells.isEmpty())
-            omit(omissions, "busy_times", "A complete period of at least seven days and safely publishable hourly groups is required");
-        else if (busyCells.stream().anyMatch(cell -> cell.get("average_active_players") == null))
-            omit(omissions, "busy_times", "Some hourly cells are withheld because observations are absent, small or concentrated");
-
+    private static Map<String, Object> retention(Dataset data, Map<String, List<Span>> activity, List<Span> coverage,
+                                                 long from, long requestedEnd, long now, long observedThrough,
+                                                 List<Map<String, Object>> omissions) {
         long eligible = 0, returned = 0;
         for (Member member : data.members) {
             if (member.firstSeen < from || member.firstSeen >= Math.min(requestedEnd, now)) continue;
@@ -136,13 +179,7 @@ public final class CommunityReport {
         if (eligible >= MIN_GROUP && safeSplit(returned, eligible)) {
             retention.put("eligible", eligible); retention.put("returned", returned); retention.put("rate", returned / (double) eligible);
         } else omit(omissions, "retention", "Return observations are incomplete or the groups are too small to publish safely");
-        boolean ready = summary.values().stream().anyMatch(Objects::nonNull) || retention.get("rate") != null;
-        return map("schema_version", 2, "status", ready ? "ready" : usable ? "empty" : "unavailable",
-                "period", map("start_date", start.toString(), "end_date", end.toString(), "timezone", CommunityCalendar.TIMEZONE,
-                        "recorded_from", Math.max(0, from), "as_of", Math.max(0, until), "complete", complete),
-                "summary", summary, "daily", daily,
-                "busy_times", map("metric", "average_active_players", "cells", busyCells),
-                "retention", retention, "omissions", omissions);
+        return retention;
     }
 
     private static Map<String, List<Span>> activity(List<Session> sessions) {

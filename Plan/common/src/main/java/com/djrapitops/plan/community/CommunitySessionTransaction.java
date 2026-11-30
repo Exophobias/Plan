@@ -1,3 +1,19 @@
+/*
+ *  This file is part of Player Analytics (Plan).
+ *
+ *  Plan is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU Lesser General Public License v3 as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Plan is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public License
+ *  along with Plan. If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.djrapitops.plan.community;
 
 import com.djrapitops.plan.gathering.domain.FinishedSession;
@@ -36,6 +52,21 @@ public final class CommunitySessionTransaction extends CommunityTables.Tx {
 
     @Override protected void performCommunityOperations() {
         if (snapshot == null || snapshot.firstObserved() <= 0 || deleted(player)) return;
+        List<CommunityActivity.Interval> bounded = boundedIntervals();
+        Long firstSeen = one("SELECT first_seen FROM " + CommunityTables.MEMBERS + " WHERE server_uuid=? AND uuid=?", r -> r.getLong(1), null, server, player);
+        if (firstSeen == null) {
+            sql("INSERT INTO " + CommunityTables.MEMBERS + " (server_uuid,uuid,first_seen) VALUES (?,?,?)", server, player, snapshot.firstObserved());
+        } else if (snapshot.firstObserved() < firstSeen)
+            sql("UPDATE " + CommunityTables.MEMBERS + " SET first_seen=? WHERE server_uuid=? AND uuid=?", snapshot.firstObserved(), server, player);
+        Long oldEnd = one("SELECT session_end FROM " + CommunityTables.ACTIVITY + " WHERE server_uuid=? AND uuid=? AND session_start=?", r -> r.getLong(1), null, server, player, start);
+        if (oldEnd != null && oldEnd > end) return;
+        String encoded = JSON.toJson(bounded);
+        if (oldEnd == null) {
+            sql("INSERT INTO " + CommunityTables.ACTIVITY + " (server_uuid,uuid,session_start,session_end,valid,intervals) VALUES (?,?,?,?,?,?)", server, player, start, end, snapshot.valid() ? 1 : 0, encoded);
+        } else sql("UPDATE " + CommunityTables.ACTIVITY + " SET session_end=?,valid=?,intervals=? WHERE server_uuid=? AND uuid=? AND session_start=?", end, snapshot.valid() ? 1 : 0, encoded, server, player, start);
+    }
+
+    private List<CommunityActivity.Interval> boundedIntervals() {
         if (start <= 0 || end < start || snapshot.firstObserved() < start || snapshot.firstObserved() > end)
             throw new IllegalArgumentException("Invalid community session boundary");
         if (snapshot.intervals().size() > 16384) throw new IllegalArgumentException("Community interval capacity exceeded");
@@ -49,16 +80,6 @@ public final class CommunitySessionTransaction extends CommunityTables.Tx {
                 throw new IllegalArgumentException("Invalid community activity interval");
             previousEnd = interval.end();
         }
-        Long firstSeen = one("SELECT first_seen FROM " + CommunityTables.MEMBERS + " WHERE server_uuid=? AND uuid=?", r -> r.getLong(1), null, server, player);
-        if (firstSeen == null) {
-            sql("INSERT INTO " + CommunityTables.MEMBERS + " (server_uuid,uuid,first_seen) VALUES (?,?,?)", server, player, snapshot.firstObserved());
-        } else if (snapshot.firstObserved() < firstSeen)
-            sql("UPDATE " + CommunityTables.MEMBERS + " SET first_seen=? WHERE server_uuid=? AND uuid=?", snapshot.firstObserved(), server, player);
-        Long oldEnd = one("SELECT session_end FROM " + CommunityTables.ACTIVITY + " WHERE server_uuid=? AND uuid=? AND session_start=?", r -> r.getLong(1), null, server, player, start);
-        if (oldEnd != null && oldEnd > end) return;
-        String encoded = JSON.toJson(bounded);
-        if (oldEnd == null) {
-            sql("INSERT INTO " + CommunityTables.ACTIVITY + " (server_uuid,uuid,session_start,session_end,valid,intervals) VALUES (?,?,?,?,?,?)", server, player, start, end, snapshot.valid() ? 1 : 0, encoded);
-        } else sql("UPDATE " + CommunityTables.ACTIVITY + " SET session_end=?,valid=?,intervals=? WHERE server_uuid=? AND uuid=? AND session_start=?", end, snapshot.valid() ? 1 : 0, encoded, server, player, start);
+        return bounded;
     }
 }

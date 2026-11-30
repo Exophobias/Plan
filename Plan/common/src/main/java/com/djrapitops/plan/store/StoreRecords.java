@@ -1,3 +1,19 @@
+/*
+ *  This file is part of Player Analytics (Plan).
+ *
+ *  Plan is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU Lesser General Public License v3 as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Plan is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public License
+ *  along with Plan. If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.djrapitops.plan.store;
 
 import com.google.gson.*;
@@ -13,13 +29,8 @@ public final class StoreRecords {
     private StoreRecords() { }
     public static void validate(Batch b,long now) {
         require(b!=null && b.streamId.matches("[a-f0-9]{32}"),"Invalid Store stream");
-        require(b.fromExclusive>=0 && b.throughInclusive>=b.fromExclusive && b.highWatermark>=b.throughInclusive
-                && b.highWatermark<=MAX_SEQUENCE && b.events.size()<=100 && b.throughInclusive-b.fromExclusive==b.events.size()
-                && b.hasMore==(b.throughInclusive<b.highWatermark) && (!b.hasMore || !b.events.isEmpty()),"Invalid Store page");
-        require(b.sourceAsOf>0 && b.sourceAsOf<=now+120 && b.captureStartedAt>0 && b.captureStartedAt<=b.sourceAsOf
-                && b.legacySnapshotAt>=0 && b.legacySnapshotAt<=b.sourceAsOf && b.legacyRecords>=0
-                && b.legacyRecords<=MAX_SEQUENCE && (b.legacyRecords==0 || b.legacySnapshotAt>0)
-                && !b.adjustmentsComplete,"Invalid Store coverage");
+        validatePage(b);
+        validateCoverage(b,now);
         long sequence=b.fromExclusive; long bytes=0;
         for(Event e:b.events) {
             require(e!=null && e.sequence==++sequence && e.recordedAt>0 && e.recordedAt<=b.sourceAsOf,"Invalid Store event");
@@ -28,8 +39,20 @@ public final class StoreRecords {
             require(bytes<=1_048_576,"Store batch too large");
         }
     }
+    private static void validatePage(Batch b) {
+        require(b.fromExclusive>=0 && b.throughInclusive>=b.fromExclusive && b.highWatermark>=b.throughInclusive
+                && b.highWatermark<=MAX_SEQUENCE && b.events.size()<=100 && b.throughInclusive-b.fromExclusive==b.events.size()
+                && b.hasMore==(b.throughInclusive<b.highWatermark) && (!b.hasMore || !b.events.isEmpty()),"Invalid Store page");
+    }
+    private static void validateCoverage(Batch b,long now) {
+        require(b.sourceAsOf>0 && b.sourceAsOf<=now+120 && b.captureStartedAt>0 && b.captureStartedAt<=b.sourceAsOf
+                && b.legacySnapshotAt>=0 && b.legacySnapshotAt<=b.sourceAsOf && b.legacyRecords>=0
+                && b.legacyRecords<=MAX_SEQUENCE && (b.legacyRecords==0 || b.legacySnapshotAt>0)
+                && !b.adjustmentsComplete,"Invalid Store coverage");
+    }
     public static void validate(String type,Map<String,Object> r,long asOf) {
-        boolean legacy=!type.equals("deletion") && bool(r,"legacy");
+        Objects.requireNonNull(type);
+        boolean legacy=!"deletion".equals(type) && bool(r,"legacy");
         switch(type) {
             case "order" -> {
                 keys(r,"order_id","payer_key","payer_uuid","recipient_uuid","created_at","currency","amount_cents","lines","legacy");
@@ -106,6 +129,6 @@ public final class StoreRecords {
     private static void nullableNumber(Map<String,Object> r,String k){if(r.get(k)!=null)number(r,k,0,MAX);}
     private static void time(Map<String,Object> r,String k,long asOf,boolean unknown){if(r.get(k)==null){require(unknown,"Missing Store timestamp");return;}number(r,k,1,asOf);}
     private static void currency(Map<String,Object> r,boolean unknown){if(r.get("currency")==null){require(unknown,"Missing currency");return;}require(text(r,"currency").matches("[A-Z]{3}"),"Invalid currency");}
-    private static void uuid(Map<String,Object> r,String k){if(r.get(k)==null)return;String s=text(r,k);require(s.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")&&!s.equals("00000000-0000-0000-0000-000000000000"),"Invalid UUID");}
+    private static void uuid(Map<String,Object> r,String k){if(r.get(k)==null)return;String s=text(r,k);require(s.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")&&!"00000000-0000-0000-0000-000000000000".equals(s),"Invalid UUID");}
     private static void member(Map<String,Object> r,String k,Set<String> values){require(values.contains(text(r,k)),"Unknown Store value");}
 }

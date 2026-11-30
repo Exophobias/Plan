@@ -1,3 +1,19 @@
+/*
+ *  This file is part of Player Analytics (Plan).
+ *
+ *  Plan is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU Lesser General Public License v3 as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Plan is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public License
+ *  along with Plan. If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.djrapitops.plan.delivery.webserver.auth.forum;
 
 import com.djrapitops.plan.delivery.domain.auth.User;
@@ -174,9 +190,7 @@ public final class ForumAuthService {
         String key = hash(state);
         Pending login = pending.getIfPresent(key);
         long now = clock.millis();
-        if (login == null || login.generation() != active || now - login.started() >= LOGIN_MILLIS || now < login.started()
-                || !MessageDigest.isEqual(login.browserHash().getBytes(StandardCharsets.US_ASCII), hash(browser).getBytes(StandardCharsets.US_ASCII))
-                || !pending.asMap().remove(key, login)) {
+        if (!consumePendingLogin(active, key, login, browser, now)) {
             throw new IOException("Invalid or expired forum login");
         }
         requireCurrent(active);
@@ -226,22 +240,7 @@ public final class ForumAuthService {
                 sessions.remove(key);
                 return null;
             }
-            Checked current = checked.asMap().compute(key, (ignored, previous) -> {
-                long now = clock.millis();
-                if (previous != null && previous.generation() == active && previous.identity().sameAccount(session.identity())
-                        && (previous.revoked() || now < previous.until())) return previous;
-                try {
-                    requireCurrent(active);
-                    ForumIdentity fresh = active.broker().check(session.identity());
-                    boolean valid = session.identity().sameAccount(fresh);
-                    return new Checked(session.identity(), now + recheckMillis(active, fresh), valid, !valid, active);
-                } catch (ForumVerificationRefusedException refused) {
-                    return new Checked(session.identity(), session.expires(), false, true, active);
-                } catch (IOException | RuntimeException unavailable) {
-                    // Unknown eligibility cannot authorize a request; allow a bounded retry.
-                    return new Checked(session.identity(), now + 5000, false, false, active);
-                }
-            });
+            Checked current = checked.asMap().compute(key, (ignored, previous) -> checkEligibility(active, session, previous));
             if (current.revoked()) {
                 markRevoked(key);
                 sessions.remove(key);
@@ -259,14 +258,43 @@ public final class ForumAuthService {
                     : sessions.linkedPermissions(identity.minecraftUUID())
                     .orElseGet(() -> new ForumPermissions("forum-self", SELF_PERMISSIONS));
             synchronized (this) {
-                if (generation != active || isRevoked(key) || !current.accepted()
-                        || clock.millis() >= session.expires()) return null;
-                if (!sessions.find(key).filter(session::equals).isPresent() || clock.millis() >= session.expires()) return null;
+                if (!isCurrentSession(active, key, current, session)) return null;
                 return new ForumUser(username, playerName, identity, permissions);
             }
         } catch (IOException | RuntimeException unavailable) {
             return null;
         }
+    }
+
+    private boolean consumePendingLogin(Generation active, String key, Pending login, String browser, long now) {
+        return login != null && login.generation() == active && now - login.started() < LOGIN_MILLIS && now >= login.started()
+                && MessageDigest.isEqual(login.browserHash().getBytes(StandardCharsets.US_ASCII), hash(browser).getBytes(StandardCharsets.US_ASCII))
+                && pending.asMap().remove(key, login);
+    }
+
+    private Checked checkEligibility(Generation active, ForumSessionStore.Session session, Checked previous) {
+        long now = clock.millis();
+        if (previous != null && previous.generation() == active && previous.identity().sameAccount(session.identity())
+                && (previous.revoked() || now < previous.until())) return previous;
+        try {
+            requireCurrent(active);
+            ForumIdentity fresh = active.broker().check(session.identity());
+            boolean valid = session.identity().sameAccount(fresh);
+            return new Checked(session.identity(), now + recheckMillis(active, fresh), valid, !valid, active);
+        } catch (ForumVerificationRefusedException refused) {
+            return new Checked(session.identity(), session.expires(), false, true, active);
+        } catch (IOException | RuntimeException unavailable) {
+            // Unknown eligibility cannot authorize a request; allow a bounded retry.
+            return new Checked(session.identity(), now + 5000, false, false, active);
+        }
+    }
+
+    private boolean isCurrentSession(Generation active, String key, Checked current,
+                                     ForumSessionStore.Session session) throws IOException {
+        if (generation != active || isRevoked(key) || !current.accepted()
+                || clock.millis() >= session.expires()) return false;
+        if (!sessions.find(key).filter(session::equals).isPresent() || clock.millis() >= session.expires()) return false;
+        return true;
     }
 
     public void logout(String cookie) throws IOException {

@@ -1,3 +1,19 @@
+/*
+ *  This file is part of Player Analytics (Plan).
+ *
+ *  Plan is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU Lesser General Public License v3 as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Plan is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public License
+ *  along with Plan. If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.djrapitops.plan.community;
 
 import com.djrapitops.plan.SubSystem;
@@ -89,9 +105,7 @@ public final class CommunityAnalyticsSvc implements CommunityAnalyticsService, S
             throw new IllegalStateException("Community clean stop request expired before observation");
         CommunityCapture.State gate = CommunityCapture.state();
         CommittedRun durable = committedRun;
-        if (!enabled || gate.paused() || failed || durable == null || durable.generation() != gate.generation()
-                || now < durable.flushed() || now - durable.flushed() > 90000 || PROCESS_START == 0)
-            throw new IllegalStateException("Clean community stop could not be proven");
+        requireCleanStopObservation(gate, durable, now);
         List<CommunitySessionTransaction> writes = new ArrayList<>();
         for (FinishedSession session : SessionCache.referralShutdownSessions(now, config.get(TimeSettings.AFK_THRESHOLD)))
             if (session.getServerUUID().equals(serverInfo.getServerUUID())) writes.add(new CommunitySessionTransaction(session));
@@ -122,6 +136,12 @@ public final class CommunityAnalyticsSvc implements CommunityAnalyticsService, S
                 check();
             }
         }).whenComplete((unused, error) -> { if (error == null) completion.complete(null); else completion.completeExceptionally(error); });
+    }
+
+    private void requireCleanStopObservation(CommunityCapture.State gate, CommittedRun durable, long now) {
+        if (!enabled || gate.paused() || failed || durable == null || durable.generation() != gate.generation()
+                || now < durable.flushed() || now - durable.flushed() > 90000 || PROCESS_START == 0)
+            throw new IllegalStateException("Clean community stop could not be proven");
     }
 
     private Database database() {

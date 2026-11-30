@@ -71,7 +71,7 @@ public class WebUserQueries {
                 String group = row.getString("group_name");
                 String permission = row.getString("permission");
                 if (row.getLong("linked_accounts") != 1 || group == null || group.isBlank()
-                        || (row.getObject("linked_permission_id") != null && (permission == null || permission.isBlank()))) {
+                        || row.getObject("linked_permission_id") != null && (permission == null || permission.isBlank())) {
                     throw new IllegalStateException("Invalid linked Plan permission mapping");
                 }
                 return new ForumPermissionRow(row.getLong("group_id"), group, permission);
@@ -93,7 +93,7 @@ public class WebUserQueries {
                 String group = row.getString("group_name");
                 String permission = row.getString("permission");
                 if (group == null || group.isBlank() || !groupName.equals(group)
-                        || (row.getObject("linked_permission_id") != null && (permission == null || permission.isBlank()))) {
+                        || row.getObject("linked_permission_id") != null && (permission == null || permission.isBlank())) {
                     throw new IllegalStateException("Invalid configured Plan permission mapping");
                 }
                 return new ForumPermissionRow(row.getLong("group_id"), group, permission);

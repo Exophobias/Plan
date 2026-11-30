@@ -1,3 +1,19 @@
+/*
+ *  This file is part of Player Analytics (Plan).
+ *
+ *  Plan is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU Lesser General Public License v3 as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Plan is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public License
+ *  along with Plan. If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.djrapitops.plan.store;
 
 import com.djrapitops.plan.storage.database.Database;
@@ -28,7 +44,9 @@ public final class StoreReport {
                 result.set(new Dataset(List.copyOf(latest),List.copyOf(events),feed));
             }
             private Event decode(String json,long[] count,long[] bytes){
-                if(++count[0]>200000 || (bytes[0]+=2L*json.length())>64L*1024*1024)throw new IllegalStateException("Store report exceeds bounded capacity");
+                if(++count[0]>200000)throw new IllegalStateException("Store report exceeds bounded capacity");
+                bytes[0]+=2L*json.length();
+                if(bytes[0]>64L*1024*1024)throw new IllegalStateException("Store report exceeds bounded capacity");
                 return StoreRecords.decode(json);
             }
         }).join();return result.get();
@@ -45,6 +63,16 @@ public final class StoreReport {
         List<Event> latest=failed?List.of():data.latest;
         List<Observation> history=failed?List.of():data.history;
         Map<String,Object> summary=summary(latest,from,until,currency),previousSummary=summary(latest,previous,from,currency);
+        Map<String,Map<String,Object>> daily=daily(history,from,until,currency,usable,f);
+        return map("schema_version",1,"server_uuid",server.toString(),"generated_at",ms(now),
+                "period",map("days",days,"from",ms(from),"until",ms(until),"time_zone","UTC","currency",currency,
+                        "complete",usable && f.capture<=from && f.asOf>=until,"previous_complete",usable && f.capture<=previous && f.asOf>=from),
+                "coverage",map("status",status,"source_as_of",nullableMs(f.asOf),"received_at",nullableMs(f.received),"capture_started_at",nullableMs(f.capture),
+                        "legacy_snapshot_at",nullableMs(f.legacyAt),"legacy_records",f.legacyRecords,"adjustments_complete",false),
+                "available_currencies",available,"summary",summary,"previous_summary",previousSummary,
+                "currencies",state(latest,currency),"daily",List.copyOf(daily.values()),"products",products(latest,from,until,currency));
+    }
+    private static Map<String,Map<String,Object>> daily(List<Observation> history,long from,long until,String currency,boolean usable,Feed f) {
         Map<String,Map<String,Object>> daily=new LinkedHashMap<>();
         for(long day=from;day<until;day+=DAY){String date=Instant.ofEpochSecond(day).atOffset(ZoneOffset.UTC).toLocalDate().toString();
             Map<String,Object> row=map("date",date,"covered",usable && f.capture<=day && f.asOf>=day+DAY,"saved_orders",0L,"completed_payments",0L);
@@ -56,22 +84,20 @@ public final class StoreReport {
             long time=timestamp(r,e.type.equals("payment")||e.type.equals("credit_funding")?"state_recorded_at":"created_at");
             if(time<from || time>=until)continue;
             Map<String,Object> row=daily.get(Instant.ofEpochSecond(time).atOffset(ZoneOffset.UTC).toLocalDate().toString());
-            switch(e.type){
-                case "order" -> {add(row,"saved_orders",1);money(row,"order_amount_minor",r.get("amount_cents"),currency);}
-                case "payment" -> {if("completed".equals(r.get("status")) && !"completed".equals(r.get("previous_status"))){add(row,"completed_payments",1);money(row,"completed_amount_minor",r.get("amount_cents"),currency);}}
-                case "adjustment" -> money(row,"refund".equals(r.get("kind"))?"refund_minor":"reversal_minor",r.get("amount_cents"),currency);
-                case "credit_award" -> money(row,"credit_awarded_minor",r.get("amount_cents"),currency);
-                case "credit_funding" -> {if("captured".equals(r.get("state")))money(row,"credit_captured_minor",r.get("credit_cents"),currency);}
-                default -> { }
-            }
+            addDailyEvent(row,e,currency);
         }
-        return map("schema_version",1,"server_uuid",server.toString(),"generated_at",ms(now),
-                "period",map("days",days,"from",ms(from),"until",ms(until),"time_zone","UTC","currency",currency,
-                        "complete",usable && f.capture<=from && f.asOf>=until,"previous_complete",usable && f.capture<=previous && f.asOf>=from),
-                "coverage",map("status",status,"source_as_of",nullableMs(f.asOf),"received_at",nullableMs(f.received),"capture_started_at",nullableMs(f.capture),
-                        "legacy_snapshot_at",nullableMs(f.legacyAt),"legacy_records",f.legacyRecords,"adjustments_complete",false),
-                "available_currencies",available,"summary",summary,"previous_summary",previousSummary,
-                "currencies",state(latest,currency),"daily",List.copyOf(daily.values()),"products",products(latest,from,until,currency));
+        return daily;
+    }
+    private static void addDailyEvent(Map<String,Object> row,Event e,String currency) {
+        Map<String,Object> r=e.record;
+        switch(e.type){
+            case "order" -> {add(row,"saved_orders",1);money(row,"order_amount_minor",r.get("amount_cents"),currency);}
+            case "payment" -> {if("completed".equals(r.get("status")) && !"completed".equals(r.get("previous_status"))){add(row,"completed_payments",1);money(row,"completed_amount_minor",r.get("amount_cents"),currency);}}
+            case "adjustment" -> money(row,"refund".equals(r.get("kind"))?"refund_minor":"reversal_minor",r.get("amount_cents"),currency);
+            case "credit_award" -> money(row,"credit_awarded_minor",r.get("amount_cents"),currency);
+            case "credit_funding" -> {if("captured".equals(r.get("state")))money(row,"credit_captured_minor",r.get("credit_cents"),currency);}
+            default -> { }
+        }
     }
     private static Map<String,Object> summary(List<Event> latest,long from,long until,String currency){
         Map<String,Object> out=map("saved_orders",0L,"known_payers",0L,"repeat_payers",0L,"baseline_orders",0L,"unknown_currency_orders",0L,"order_amount_minor",currency==null?null:0L);

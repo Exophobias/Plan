@@ -360,8 +360,8 @@ class ForumAuthServiceTest {
     @ValueSource(strings = {"issuer", "future", "old"})
     void wrongIssuerOrInvalidAuthenticationTimeCannotIssueSession(String mutation) throws IOException {
         ForumIdentity valid = identity();
-        ForumIdentity wrong = new ForumIdentity(mutation.equals("issuer") ? "https://other.example.test" : ISSUER,
-                valid.subject(), PLAYER, valid.revision(), valid.authTime() + (mutation.equals("future") ? 31 : mutation.equals("old") ? -31 : 0),
+        ForumIdentity wrong = new ForumIdentity("issuer".equals(mutation) ? "https://other.example.test" : ISSUER,
+                valid.subject(), PLAYER, valid.revision(), valid.authTime() + ("future".equals(mutation) ? 31 : "old".equals(mutation) ? -31 : 0),
                 900, 60);
         when(broker.redeem(anyString(), anyString(), anyString())).thenReturn(wrong);
         ForumAuthService.LoginStart start = service.begin();
@@ -384,9 +384,9 @@ class ForumAuthServiceTest {
     void accountOrLinkChangeDeniesAccessAfterBoundedRecheck(String mutation) throws IOException {
         ForumAuthService.LoginResult login = complete(service.begin());
         ForumIdentity valid = identity();
-        ForumIdentity changed = new ForumIdentity(mutation.equals("issuer") ? "https://other.example.test" : ISSUER,
-                mutation.equals("subject") ? "43" : "42", mutation.equals("uuid") ? UUID.randomUUID() : PLAYER,
-                mutation.equals("revision") ? "replacement-link" : valid.revision(), valid.authTime(), 900, 60);
+        ForumIdentity changed = new ForumIdentity("issuer".equals(mutation) ? "https://other.example.test" : ISSUER,
+                "subject".equals(mutation) ? "43" : "42", "uuid".equals(mutation) ? UUID.randomUUID() : PLAYER,
+                "revision".equals(mutation) ? "replacement-link" : valid.revision(), valid.authTime(), 900, 60);
         when(broker.check(any())).thenReturn(changed);
         clock.advance(60_000);
         assertNull(service.authenticate(login.cookie()));
@@ -718,7 +718,7 @@ class ForumAuthServiceTest {
         longSessions();
         String cookie = complete(service.begin()).cookie();
         sessions.removeUnavailable = true;
-        if (cause.equals("logout")) assertThrows(IOException.class,() -> service.logout(cookie));
+        if ("logout".equals(cause)) assertThrows(IOException.class,() -> service.logout(cookie));
         else {
             when(broker.check(any())).thenThrow(new ForumVerificationRefusedException());
             clock.advance(60000); assertNull(service.authenticate(cookie));

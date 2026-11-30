@@ -48,6 +48,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.openqa.selenium.By;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
 import utilities.RandomData;
 import utilities.TestConstants;
@@ -273,7 +274,10 @@ class AccessControlVisibilityTest {
 
         driver.findElement(By.id("inputUser")).sendKeys(user.getUsername());
         driver.findElement(By.id("inputPassword")).sendKeys(PASSWORD);
-        driver.findElement(By.id("login-button")).click();
+        WebElement loginButton = driver.findElement(By.id("login-button"));
+        // Bootstrap's smooth scrolling can leave the button outside Selenium's small headless viewport.
+        driver.executeScript("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'});", loginButton);
+        loginButton.click();
     }
 
     @DisplayName("Server element is visible with permission")

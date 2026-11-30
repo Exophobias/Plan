@@ -1,3 +1,12 @@
+> November 29 Patriam integration through official `8f762485` brings extension flags,
+> statistic and death-cause fixes, request executor isolation and dashboard fixes.
+> Use the distinct fork API `5.9-R1.4-patriam.9` for Economy and NamelessBridge.
+> The fork keeps functional legacy player containers, signed-in UUID checks across
+> player views and data routes, and its existing proxy trust and forwarded-address
+> rate limiter. Flag data and its cleanup coexist with the fork’s stored graph history
+> and both database patches. See `AccessControlTest`, `ProxyModeHttpsTest`,
+> `ActivePlaytimeSnapshotTest` and `ExtensionFlagsDatabaseTest`.
+
 > Patriam integration through official `29787c601` (November 19, 2026) retains protected
 > forum login, Referrals/Store/Reports, uncapped history and active-playtime snapshots.
 > The fork API is independently versioned `5.9-R1.3-patriam.8`; Economy and NamelessBridge

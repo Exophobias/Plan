@@ -28,6 +28,7 @@ import com.djrapitops.plan.storage.database.transactions.commands.CombineUserTra
 import com.djrapitops.plan.storage.database.transactions.events.MinecraftStatisticsValuesTransactionTest;
 import com.djrapitops.plan.storage.database.transactions.patches.AfterBadJoinAddressDataCorrectionPatchTest;
 import com.djrapitops.plan.storage.database.transactions.patches.BadJoinAddressDataCorrectionPatchTest;
+import com.djrapitops.plan.storage.database.transactions.patches.KillsDeathCausePatchTest;
 
 public interface DatabaseTestAggregate extends
         com.djrapitops.plan.community.CommunityDatabaseTest,
@@ -37,6 +38,7 @@ public interface DatabaseTestAggregate extends
         AllowlistQueriesTest,
         DatabaseBackupTest,
         ExtensionsDatabaseTest,
+        ExtensionFlagsDatabaseTest,
         GeolocationQueriesTest,
         NicknameQueriesTest,
         PingQueriesTest,
@@ -57,6 +59,7 @@ public interface DatabaseTestAggregate extends
         ExtensionQueryResultTableDataQueryTest,
         BadJoinAddressDataCorrectionPatchTest,
         AfterBadJoinAddressDataCorrectionPatchTest,
+        KillsDeathCausePatchTest,
         PlayerRetentionQueriesTest,
         PluginMetadataQueriesTest,
         PlayerCountQueriesTest {

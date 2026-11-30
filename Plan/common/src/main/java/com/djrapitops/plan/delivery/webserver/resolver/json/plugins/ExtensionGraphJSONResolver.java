@@ -29,6 +29,7 @@ import com.djrapitops.plan.delivery.web.resolver.request.Request;
 import com.djrapitops.plan.delivery.web.resolver.request.URIQuery;
 import com.djrapitops.plan.delivery.web.resolver.request.WebUser;
 import com.djrapitops.plan.delivery.webserver.CacheStrategy;
+import com.djrapitops.plan.delivery.webserver.auth.PlayerAccess;
 import com.djrapitops.plan.delivery.webserver.resolver.ETag;
 import com.djrapitops.plan.extension.implementation.storage.queries.graph.ExtensionGraphQueries;
 import com.djrapitops.plan.extension.implementation.storage.queries.graph.ExtensionPlayerGraphQuery;
@@ -76,7 +77,11 @@ public class ExtensionGraphJSONResolver implements Resolver {
     @Override
     public boolean canAccess(Request request) {
         WebUser user = request.getUser().orElse(new WebUser(""));
-        if (request.getQuery().contains("player")) return user.hasPermission(WebPermission.PAGE_PLAYER_PLUGINS);
+        if (request.getQuery().contains("player")) {
+            return user.hasPermission(WebPermission.PAGE_PLAYER_PLUGINS)
+                    && identifiers.genericFilter(request.getQuery()).getPlayerUUID()
+                    .filter(playerUUID -> PlayerAccess.canAccess(user, playerUUID)).isPresent();
+        }
         return user.hasPermission(WebPermission.PAGE_NETWORK_PLUGINS) || user.hasPermission(WebPermission.PAGE_SERVER_PLUGINS);
     }
 

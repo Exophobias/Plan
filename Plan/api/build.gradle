@@ -12,8 +12,8 @@ compileJava {
 }
 
 // Patriam's graph annotations require its fork API. Keep local publications distinct from the
-// upstream release coordinate while leaving upstream publishing's default version unchanged.
-def apiVersion = providers.gradleProperty("patriamApiVersion").orElse("5.9-R1.3-patriam.8").get()
+// upstream release coordinate from the upstream public API.
+def apiVersion = providers.gradleProperty("patriamApiVersion").orElse("5.9-R1.4-patriam.9").get()
 
 publishing {
     repositories {

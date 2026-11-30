@@ -94,7 +94,8 @@ public class Patches {
                 new DeleteUrlOpenEventsFromExtensionComponentsPatch(),
                 new CookieTableIPLengthPatch(),
                 new DropSettingsTablePatch(),
-                new ExtensionTableProviderFormatterLengthPatch()
+                new ExtensionTableProviderFormatterLengthPatch(),
+                new KillsDeathCausePatch()
         };
     }
 }

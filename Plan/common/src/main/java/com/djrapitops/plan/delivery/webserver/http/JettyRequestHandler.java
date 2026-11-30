@@ -25,6 +25,7 @@ import com.djrapitops.plan.settings.config.paths.PluginSettings;
 import com.djrapitops.plan.utilities.logging.ErrorContext;
 import com.djrapitops.plan.utilities.logging.ErrorLogger;
 import net.playeranalytics.plugin.server.PluginLogger;
+import org.eclipse.jetty.io.EofException;
 import org.eclipse.jetty.server.Handler;
 import org.eclipse.jetty.server.Request;
 import org.eclipse.jetty.util.Callback;
@@ -32,6 +33,7 @@ import org.eclipse.jetty.util.Callback;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 @Singleton
 public class JettyRequestHandler extends Handler.Abstract {
@@ -83,12 +85,17 @@ public class JettyRequestHandler extends Handler.Abstract {
     }
 
     private void logError(Request request, Throwable e) {
-        if (config.isTrue(PluginSettings.DEV_MODE)) {
-            logger.warn("THIS ERROR IS ONLY LOGGED IN DEV MODE:");
-            errorLogger.warn(e, ErrorContext.builder()
-                    .whatToDo("THIS ERROR IS ONLY LOGGED IN DEV MODE")
-                    .related(request.getMethod(), Request.getRemoteAddr(request), request.getHttpURI().getPath())
-                    .build());
+        if (e instanceof CompletionException) {
+            logError(request, e.getCause());
+            return;
         }
+        if (e == null || e instanceof EofException || !config.isTrue(PluginSettings.DEV_MODE)) {
+            return;
+        }
+        logger.warn("THIS ERROR IS ONLY LOGGED IN DEV MODE:");
+        errorLogger.warn(e, ErrorContext.builder()
+                .whatToDo("THIS ERROR IS ONLY LOGGED IN DEV MODE")
+                .related(request.getMethod(), Request.getRemoteAddr(request), request.getHttpURI().getPath())
+                .build());
     }
 }

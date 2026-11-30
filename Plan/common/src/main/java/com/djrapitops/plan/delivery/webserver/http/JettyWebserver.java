@@ -25,14 +25,14 @@ import com.djrapitops.plan.utilities.logging.ErrorContext;
 import com.djrapitops.plan.utilities.logging.ErrorLogger;
 import net.playeranalytics.plugin.server.PluginLogger;
 import org.eclipse.jetty.alpn.server.ALPNServerConnectionFactory;
+import org.eclipse.jetty.http.HttpException;
 import org.eclipse.jetty.http.HttpField;
 import org.eclipse.jetty.http2.server.HTTP2CServerConnectionFactory;
 import org.eclipse.jetty.http2.server.HTTP2ServerConnectionFactory;
+import org.eclipse.jetty.io.EofException;
 import org.eclipse.jetty.io.WindowRateControl;
 import org.eclipse.jetty.server.*;
-import org.eclipse.jetty.server.handler.DoSHandler;
-import org.eclipse.jetty.server.handler.MinimumDataRateHandler;
-import org.eclipse.jetty.server.handler.QoSHandler;
+import org.eclipse.jetty.server.handler.*;
 import org.eclipse.jetty.server.handler.SizeLimitHandler;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -50,6 +50,7 @@ import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.Optional;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 
 @Singleton
@@ -226,6 +227,15 @@ public class JettyWebserver implements WebServer {
 
             webserver.setHandler(enableRateLimiting ? dosHandler : jettyRequestHandler);
 
+            webserver.setErrorHandler(new ErrorHandler() {
+                @Override
+                public boolean handle(Request request, Response response, org.eclipse.jetty.util.Callback callback) throws Exception {
+                    Throwable exception = (Throwable) request.getAttribute(ERROR_EXCEPTION);
+                    logError(request, exception);
+                    return super.handle(request, response, callback);
+                }
+            });
+
             String startFailure = "Failed to start Jetty webserver: ";
             try {
                 webserver.start();
@@ -248,6 +258,27 @@ public class JettyWebserver implements WebServer {
 
             webserverConfiguration.getAllowedIpList().prepare();
         });
+    }
+
+    private void logError(Request request, Throwable e) {
+        if (e instanceof CompletionException) {
+            logError(request, e.getCause());
+            return;
+        }
+        if (e instanceof EofException) {
+            return; // EOF is quite common and ignored.
+        }
+        if (e instanceof HttpException httpException) {
+            if (httpException.getCode() == 400) {
+                return; // No need to log Eclipse 400 errors
+            }
+        }
+        if (e != null) {
+            errorLogger.error(e, ErrorContext.builder()
+                    .logErrorMessage()
+                    .related(request.getMethod(), request.getHttpURI().getPath())
+                    .build());
+        }
     }
 
     private void logCertificateExpiryInformation(KeyStore keyStore) {
